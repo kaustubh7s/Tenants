@@ -11,6 +11,12 @@ import type {
   Tenant,
 } from './types/domain';
 import { localRepository } from './services/storage';
+import { isSupabaseConfigured } from './services/supabaseClient';
+import {
+  clearSupabaseData,
+  loadFromSupabase,
+  saveToSupabase,
+} from './services/supabaseSync';
 import {
   computeInvoiceStatus,
   formatINR,
@@ -56,6 +62,9 @@ export function App() {
     payment?: PaymentRecord | null;
   } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>(
+    isSupabaseConfigured ? 'syncing' : 'idle'
+  );
 
   const addToast = useCallback((message: string, type: ToastItem['type'] = 'success') => {
     const id = generateId('toast');
@@ -65,10 +74,35 @@ export function App() {
     }, 3500);
   }, []);
 
+  // Load live data from Supabase on startup if configured
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let active = true;
+    loadFromSupabase()
+      .then((remote) => {
+        if (!active || !remote) return;
+        localRepository.save(remote);
+        setState(remote);
+        setSyncStatus('synced');
+      })
+      .catch(() => {
+        if (active) setSyncStatus('error');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const updateState = useCallback((updater: (prev: RentFlowState) => RentFlowState) => {
     setState((prev) => {
       const next = updater(prev);
       localRepository.save(next);
+      if (isSupabaseConfigured) {
+        setSyncStatus('syncing');
+        saveToSupabase(next)
+          .then(() => setSyncStatus('synced'))
+          .catch(() => setSyncStatus('error'));
+      }
       return next;
     });
   }, []);
@@ -506,6 +540,8 @@ export function App() {
       <SettingsModal
         open={settingsOpen}
         state={state}
+        syncStatus={syncStatus}
+        isSupabaseConfigured={isSupabaseConfigured}
         onClose={() => setSettingsOpen(false)}
         onToggleTheme={handleToggleTheme}
         onSaveSettings={handleSaveSettings}
@@ -520,10 +556,22 @@ export function App() {
         onRestoreBackup={(restored) => {
           localRepository.save(restored);
           setState(restored);
+          if (isSupabaseConfigured) {
+            setSyncStatus('syncing');
+            saveToSupabase(restored)
+              .then(() => setSyncStatus('synced'))
+              .catch(() => setSyncStatus('error'));
+          }
           addToast('Backup restored.');
         }}
         onClearAll={() => {
           setState(localRepository.clearAll());
+          if (isSupabaseConfigured) {
+            setSyncStatus('syncing');
+            clearSupabaseData()
+              .then(() => setSyncStatus('synced'))
+              .catch(() => setSyncStatus('error'));
+          }
           addToast('All data cleared.', 'info');
         }}
       />

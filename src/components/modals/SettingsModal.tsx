@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { X, Download, Upload, Trash2, Sun, Moon } from 'lucide-react';
+import { X, Download, Upload, Trash2, Sun, Moon, Database } from 'lucide-react';
 import type { AppSettings, RentFlowState } from '../../types/domain';
 import { downloadFile } from '../../services/storage';
 import { ConfirmModal } from '../ui/ConfirmModal';
@@ -7,6 +7,8 @@ import { ConfirmModal } from '../ui/ConfirmModal';
 interface SettingsModalProps {
   open: boolean;
   state: RentFlowState;
+  syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
+  isSupabaseConfigured: boolean;
   onClose: () => void;
   onToggleTheme: () => void;
   onSaveSettings: (settings: AppSettings) => void;
@@ -18,6 +20,8 @@ interface SettingsModalProps {
 export function SettingsModal({
   open,
   state,
+  syncStatus,
+  isSupabaseConfigured,
   onClose,
   onToggleTheme,
   onSaveSettings,
@@ -80,6 +84,37 @@ export function SettingsModal({
           <button type="button" onClick={onClose} className="p-2 rounded-xl text-zinc-400">
             <X className="h-5 w-5" />
           </button>
+        </div>
+
+        {/* Supabase Cloud Sync Status */}
+        <div className="mb-3 flex items-center justify-between rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#121216] p-3">
+          <div className="flex items-center gap-2.5">
+            <Database
+              className={`h-4 w-4 ${
+                !isSupabaseConfigured
+                  ? 'text-zinc-400'
+                  : syncStatus === 'error'
+                  ? 'text-rose-500'
+                  : 'text-emerald-500'
+              }`}
+            />
+            <div>
+              <div className="text-xs font-semibold">
+                {!isSupabaseConfigured
+                  ? 'Supabase: Add .env keys'
+                  : syncStatus === 'syncing'
+                  ? 'Supabase: Syncing...'
+                  : syncStatus === 'error'
+                  ? 'Supabase: Run supabase/schema.sql'
+                  : 'Supabase: Connected ✓'}
+              </div>
+              <div className="text-[10px] text-zinc-500">
+                {isSupabaseConfigured
+                  ? 'Auto-saving to PostgreSQL + offline cache'
+                  : 'Set VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY'}
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Appearance Toggle (Obsidian Dark vs Clean Daylight) */}
