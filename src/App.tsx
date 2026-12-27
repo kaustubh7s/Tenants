@@ -19,6 +19,13 @@ import {
 } from './services/supabaseSync';
 import { AuthGate } from './components/AuthGate';
 import {
+  fetchOwnerAccessPolicy,
+  fetchPublicIp,
+  getDeviceId,
+  isAccessAllowed,
+  type AccessPolicy,
+} from './services/deviceLock';
+import {
   computeInvoiceStatus,
   formatINR,
   formatMonthLabel,
@@ -68,6 +75,14 @@ export function App() {
   );
   const [authChecked, setAuthChecked] = useState(!isSupabaseConfigured);
   const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
+  const [currentIp, setCurrentIp] = useState<string | null>(null);
+  const [deviceId] = useState<string>(() => getDeviceId());
+  const [accessPolicy, setAccessPolicy] = useState<AccessPolicy>({
+    ipLockEnabled: true,
+    allowedIps: [],
+    allowedDevices: [],
+  });
+  const [accessChecked, setAccessChecked] = useState(!isSupabaseConfigured);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -92,21 +107,29 @@ export function App() {
     }, 3500);
   }, []);
 
-  // Load live data from Supabase on startup / sign-in & whenever tab regains focus
+  // Load live data & IP/Device access policy from Supabase on sign-in & window focus
   useEffect(() => {
     if (!isSupabaseConfigured || !userEmail) return;
     let active = true;
 
     const syncFromCloud = () => {
-      loadFromSupabase()
-        .then((remote) => {
-          if (!active || !remote) return;
-          localRepository.save(remote);
-          setState(remote);
-          setSyncStatus('synced');
+      Promise.all([loadFromSupabase(), fetchOwnerAccessPolicy(), fetchPublicIp()])
+        .then(([remote, policy, ip]) => {
+          if (!active) return;
+          if (ip) setCurrentIp(ip);
+          if (policy) setAccessPolicy(policy);
+          setAccessChecked(true);
+          if (remote) {
+            localRepository.save(remote);
+            setState(remote);
+            setSyncStatus('synced');
+          }
         })
         .catch(() => {
-          if (active) setSyncStatus('error');
+          if (active) {
+            setSyncStatus('error');
+            setAccessChecked(true);
+          }
         });
     };
 
@@ -473,6 +496,36 @@ export function App() {
     return <AuthGate onAuthenticated={() => {}} />;
   }
 
+  if (
+    isSupabaseConfigured &&
+    accessChecked &&
+    !isAccessAllowed(accessPolicy, currentIp, deviceId)
+  ) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-[#09090B] flex items-center justify-center p-4">
+        <div className="w-full max-w-[380px] rounded-3xl border border-rose-200 dark:border-rose-500/30 bg-white dark:bg-[#121216] p-6 text-center space-y-4 shadow-xl">
+          <div className="text-base font-bold text-rose-600 dark:text-rose-400">
+            Access Locked (IP / Device Not Approved)
+          </div>
+          <p className="text-xs text-zinc-500">
+            This device or IP address is not in your Supabase allowlist.
+          </p>
+          <div className="rounded-xl bg-zinc-50 dark:bg-zinc-900 p-3 text-left text-[11px] font-mono space-y-1">
+            <div>IP: {currentIp ?? 'Unavailable'}</div>
+            <div>Device: {deviceId}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => supabase?.auth.signOut()}
+            className="w-full min-h-[44px] rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white text-xs font-semibold"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <Layout
       activeTab={activeTab}
@@ -604,6 +657,9 @@ export function App() {
         syncStatus={syncStatus}
         isSupabaseConfigured={isSupabaseConfigured}
         userEmail={userEmail}
+        currentIp={currentIp}
+        deviceId={deviceId}
+        accessPolicy={accessPolicy}
         onSignOut={() => {
           supabase?.auth.signOut();
           setSettingsOpen(false);

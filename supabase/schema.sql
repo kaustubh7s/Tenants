@@ -5,6 +5,9 @@ create table if not exists public.owners (
   id uuid primary key references auth.users(id) on delete cascade,
   email text not null,
   full_name text not null default '',
+  ip_lock_enabled boolean not null default true,
+  allowed_ips text[] not null default '{}',
+  allowed_devices text[] not null default '{}',
   created_at timestamptz not null default now()
 );
 
@@ -113,6 +116,9 @@ create table if not exists public.app_settings (
 );
 
 -- Safe migrations if tables already existed before owner_id was added
+alter table public.owners add column if not exists ip_lock_enabled boolean not null default true;
+alter table public.owners add column if not exists allowed_ips text[] not null default '{}';
+alter table public.owners add column if not exists allowed_devices text[] not null default '{}';
 alter table public.properties add column if not exists has_electricity_meter boolean not null default true;
 alter table public.properties add column if not exists owner_id uuid default auth.uid();
 alter table public.rooms add column if not exists owner_id uuid default auth.uid();

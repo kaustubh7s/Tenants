@@ -36,13 +36,23 @@ export function DashboardView({
     const pct = totalIncome > 0 ? Math.min(100, Math.round((collected / totalIncome) * 100)) : 0;
     const totalRooms = state.rooms.length;
     const occupiedRooms = state.rooms.filter((r) => r.status === 'Occupied').length;
+    const totalTenants = state.tenants.filter((t) => t.isActive).length;
     const billedRoomIds = new Set(invs.map((i) => i.roomId));
     const missingBillsCount = state.rooms.filter(
       (r) => r.status === 'Occupied' && !billedRoomIds.has(r.id)
     ).length;
 
-    return { totalIncome, collected, pending, pct, totalRooms, occupiedRooms, missingBillsCount };
-  }, [state.invoices, state.rooms, activeMonth]);
+    return {
+      totalIncome,
+      collected,
+      pending,
+      pct,
+      totalRooms,
+      occupiedRooms,
+      totalTenants,
+      missingBillsCount,
+    };
+  }, [state.invoices, state.rooms, state.tenants, activeMonth]);
 
   const pendingList = useMemo(() => {
     return state.invoices
@@ -64,11 +74,12 @@ export function DashboardView({
 
   return (
     <div className="space-y-3.5">
-      {/* Simple 3-Number Monthly Bar */}
+      {/* Simple 4-Metric Monthly Bar (Income, Collected, Pending, Tenants) */}
       <MonthlyIncomeBar
         totalIncome={summary.totalIncome}
         collected={summary.collected}
         pending={summary.pending}
+        totalTenants={summary.totalTenants}
       />
 
       {/* Simple Collection Progress Card */}

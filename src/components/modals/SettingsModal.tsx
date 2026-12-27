@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { X, Download, Upload, Trash2, Sun, Moon, Database, LogOut } from 'lucide-react';
+import { X, Download, Upload, Trash2, Sun, Moon, Database, LogOut, ShieldCheck } from 'lucide-react';
 import type { AppSettings, RentFlowState } from '../../types/domain';
+import type { AccessPolicy } from '../../services/deviceLock';
 import { downloadFile } from '../../services/storage';
 import { ConfirmModal } from '../ui/ConfirmModal';
 
@@ -10,6 +11,9 @@ interface SettingsModalProps {
   syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
   isSupabaseConfigured: boolean;
   userEmail?: string;
+  currentIp?: string | null;
+  deviceId?: string;
+  accessPolicy?: AccessPolicy;
   onSignOut?: () => void;
   onClose: () => void;
   onToggleTheme: () => void;
@@ -26,6 +30,9 @@ export function SettingsModal({
   syncStatus,
   isSupabaseConfigured,
   userEmail,
+  currentIp,
+  deviceId,
+  accessPolicy,
   onSignOut,
   onClose,
   onToggleTheme,
@@ -134,6 +141,28 @@ export function SettingsModal({
             </button>
           )}
         </div>
+
+        {/* IP & Device Lock (Managed Strictly in Supabase DB) */}
+        {isSupabaseConfigured && accessPolicy && (
+          <div className="mb-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#121216] p-3 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck
+                  className={`h-4 w-4 ${
+                    accessPolicy.ipLockEnabled ? 'text-emerald-500' : 'text-zinc-400'
+                  }`}
+                />
+                <span className="text-xs font-semibold">
+                  IP &amp; Device Lock: {accessPolicy.ipLockEnabled ? 'Active (DB Controlled)' : 'Off'}
+                </span>
+              </div>
+            </div>
+            <div className="text-[10px] font-mono text-zinc-500 space-y-0.5">
+              <div>IP: {currentIp ?? 'Detecting...'}</div>
+              <div>Device: {deviceId}</div>
+            </div>
+          </div>
+        )}
 
         {/* Appearance Toggle (Obsidian Dark vs Clean Daylight) */}
         <div className="mb-4 flex items-center justify-between rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#121216] p-3">

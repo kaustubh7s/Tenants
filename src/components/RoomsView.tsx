@@ -12,7 +12,6 @@ import type { InvoiceStatus, RentFlowState, Room, RoomStatus } from '../types/do
 import { formatINR, formatShortDueDate, getOutstandingAmount, shortTenantName } from '../utils/format';
 import { MonthlyIncomeBar } from './ui/MonthlyIncomeBar';
 
-type FilterChip = 'All' | 'Overdue' | 'Upcoming' | 'Partial' | 'Paid' | 'Vacant';
 type GridMode = '3x4' | '4x4';
 
 interface RoomsViewProps {
@@ -53,7 +52,6 @@ export function RoomsView({
   onOpenAddRoom,
 }: RoomsViewProps) {
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<FilterChip>('All');
   const [gridMode, setGridMode] = useState<GridMode>('3x4');
 
   const activeProperty = useMemo(
@@ -113,8 +111,7 @@ export function RoomsView({
           room.status === 'Vacant' ? 'Vacant' : invoice?.status ?? 'Paid';
         return { room, tenant, invoice, displayStatus };
       })
-      .filter(({ room, tenant, displayStatus }) => {
-        if (filter !== 'All' && displayStatus !== filter) return false;
+      .filter(({ room, tenant }) => {
         if (!q) return true;
         return (
           room.roomName.toLowerCase().includes(q) ||
@@ -122,9 +119,7 @@ export function RoomsView({
           (tenant?.phone.includes(q) ?? false)
         );
       });
-  }, [activeProperty, state.rooms, state.tenants, state.invoices, activeMonth, query, filter]);
-
-  const chips: FilterChip[] = ['All', 'Overdue', 'Upcoming', 'Partial', 'Paid', 'Vacant'];
+  }, [activeProperty, state.rooms, state.tenants, state.invoices, activeMonth, query]);
 
   // VIEW 1: 3-PROPERTY CARDS (Tap a building to open its rooms grid)
   if (!activeProperty) {
@@ -149,7 +144,6 @@ export function RoomsView({
                 type="button"
                 onClick={() => {
                   setQuery('');
-                  setFilter('All');
                   onSelectProperty(property.id);
                 }}
                 className="w-full text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-[#121216] p-4 shadow-xs hover:border-emerald-400 active:scale-[0.99] transition-all space-y-3"
@@ -283,27 +277,6 @@ export function RoomsView({
         >
           <Plus className="h-5 w-5" />
         </button>
-      </div>
-
-      {/* Filter Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-        {chips.map((c) => {
-          const active = filter === c;
-          return (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setFilter(c)}
-              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold border transition-colors shrink-0 ${
-                active
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-white dark:bg-[#121216] border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400'
-              }`}
-            >
-              {c}
-            </button>
-          );
-        })}
       </div>
 
       {/* Rooms Grid (Tenant Name First) */}
