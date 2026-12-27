@@ -7,14 +7,16 @@ interface AssignTenantModalProps {
   open: boolean;
   vacantRooms: Room[];
   initialRoom: Room | null;
+  activeMonthLabel: string;
   onClose: () => void;
-  onSubmit: (tenant: Tenant, roomId: string) => void;
+  onSubmit: (tenant: Tenant, roomId: string, alreadyPaidThisMonth: boolean) => void;
 }
 
 export function AssignTenantModal({
   open,
   vacantRooms,
   initialRoom,
+  activeMonthLabel,
   onClose,
   onSubmit,
 }: AssignTenantModalProps) {
@@ -31,6 +33,7 @@ export function AssignTenantModal({
   const [rentDueDay, setRentDueDay] = useState('5');
   const [securityDeposit, setSecurityDeposit] = useState('50000');
   const [idProofType, setIdProofType] = useState<IdProofType>('Aadhaar');
+  const [alreadyPaid, setAlreadyPaid] = useState(false);
   const [error, setError] = useState('');
 
   if (!open) return null;
@@ -68,11 +71,13 @@ export function AssignTenantModal({
         idProofType,
         isActive: true,
       },
-      selectedRoomId
+      selectedRoomId,
+      alreadyPaid
     );
     setFullName('');
     setPhone('');
     setEmail('');
+    setAlreadyPaid(false);
     setError('');
     onClose();
   };
@@ -200,6 +205,16 @@ export function AssignTenantModal({
                 </select>
               </div>
             </div>
+
+            <label className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8 px-3 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alreadyPaid}
+                onChange={(e) => setAlreadyPaid(e.target.checked)}
+                className="accent-emerald-500 h-4 w-4"
+              />
+              <span>Already paid rent for {activeMonthLabel} (don&apos;t mark pending)</span>
+            </label>
 
             <div className="flex justify-end gap-2 pt-2">
               <button

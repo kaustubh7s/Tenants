@@ -274,7 +274,43 @@ export function RoomDetailDrawer({
                 </>
               ) : (
                 <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 text-center text-xs text-zinc-500">
-                  No bill generated for {formatMonthLabel(activeMonth)} yet. Tap Meter below to add reading.
+                  No bill generated for {formatMonthLabel(activeMonth)} yet.
+                </div>
+              )}
+
+              {/* Tenant Rent History Timeline */}
+              {roomInvoices.length > 0 && (
+                <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#121216] p-3.5 space-y-2.5">
+                  <div className="text-xs font-bold text-zinc-700 dark:text-zinc-200">
+                    Rent History ({roomInvoices.length} months)
+                  </div>
+                  <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
+                    {roomInvoices.slice(0, 12).map((inv) => {
+                      const out = getOutstandingAmount(inv);
+                      return (
+                        <div
+                          key={inv.id}
+                          className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-xs tabular-nums"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                              {formatMonthLabel(inv.monthKey)}
+                            </span>
+                            <StatusBadge status={inv.status} size="xs" />
+                          </div>
+                          <div className="text-right font-semibold shrink-0">
+                            {out > 0 ? (
+                              <span className="text-rose-500">Due {formatINR(out)}</span>
+                            ) : (
+                              <span className="text-emerald-600 dark:text-emerald-500">
+                                {formatINR(inv.totalPaid)} ✓
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>

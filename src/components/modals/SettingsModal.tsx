@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { X, Download, Upload, Trash2, Sun, Moon, Database } from 'lucide-react';
+import { X, Download, Upload, Trash2, Sun, Moon, Database, LogOut } from 'lucide-react';
 import type { AppSettings, RentFlowState } from '../../types/domain';
 import { downloadFile } from '../../services/storage';
 import { ConfirmModal } from '../ui/ConfirmModal';
@@ -9,6 +9,8 @@ interface SettingsModalProps {
   state: RentFlowState;
   syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
   isSupabaseConfigured: boolean;
+  userEmail?: string;
+  onSignOut?: () => void;
   onClose: () => void;
   onToggleTheme: () => void;
   onSaveSettings: (settings: AppSettings) => void;
@@ -23,6 +25,8 @@ export function SettingsModal({
   state,
   syncStatus,
   isSupabaseConfigured,
+  userEmail,
+  onSignOut,
   onClose,
   onToggleTheme,
   onSaveSettings,
@@ -107,16 +111,28 @@ export function SettingsModal({
                   : syncStatus === 'syncing'
                   ? 'Supabase: Syncing...'
                   : syncStatus === 'error'
-                  ? 'Supabase: Run supabase/schema.sql'
+                  ? 'Supabase: Check schema.sql'
                   : 'Supabase: Connected ✓'}
               </div>
               <div className="text-[10px] text-zinc-500">
-                {isSupabaseConfigured
+                {userEmail
+                  ? `Signed in as ${userEmail}`
+                  : isSupabaseConfigured
                   ? 'Auto-saving to PostgreSQL + offline cache'
                   : 'Set VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY'}
               </div>
             </div>
           </div>
+          {onSignOut && userEmail && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-zinc-200 dark:border-zinc-700 px-2.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sign Out</span>
+            </button>
+          )}
         </div>
 
         {/* Appearance Toggle (Obsidian Dark vs Clean Daylight) */}

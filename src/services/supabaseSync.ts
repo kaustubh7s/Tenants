@@ -11,8 +11,25 @@ import type {
 import { createLiveState } from './seed';
 import { supabase } from './supabaseClient';
 
+async function ensureOwnerRecord(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getUser();
+  const user = data.user;
+  if (!user) return null;
+
+  const { error } = await supabase.from('owners').upsert({
+    id: user.id,
+    email: user.email ?? '',
+    full_name: (user.user_metadata?.full_name as string | undefined) ?? '',
+  });
+  if (error) throw new Error(error.message);
+  return user.id;
+}
+
 export async function loadFromSupabase(): Promise<RentFlowState | null> {
   if (!supabase) return null;
+  const ownerId = await ensureOwnerRecord();
+  if (!ownerId) return null;
 
   const [propsRes, roomsRes, tenantsRes, invsRes, paysRes, expsRes, settingsRes] =
     await Promise.all([
@@ -22,7 +39,7 @@ export async function loadFromSupabase(): Promise<RentFlowState | null> {
       supabase.from('monthly_invoices').select('*'),
       supabase.from('payment_records').select('*'),
       supabase.from('expense_records').select('*'),
-      supabase.from('app_settings').select('*').eq('id', 'default').maybeSingle(),
+      supabase.from('app_settings').select('*').eq('id', ownerId).maybeSingle(),
     ]);
 
   if (propsRes.error) {
@@ -74,7 +91,7 @@ export async function loadFromSupabase(): Promise<RentFlowState | null> {
     isActive: Boolean(r.is_active),
   }));
 
-  const invoices: MonthlyInvoice[] = (invsRes.data ?? []).map((r) => ({
+  const rawInvoices: MonthlyInvoice[] = (invsRes.data ?? []).map((r) => ({
     id: r.id,
     monthKey: r.month_key,
     roomId: r.room_id,
@@ -94,6 +111,17 @@ export async function loadFromSupabase(): Promise<RentFlowState | null> {
     status: r.status,
     createdAt: r.created_at,
   }));
+
+  // Deduplicate invoices by (roomId, monthKey), keeping the one with highest totalPaid
+  const invoiceMap = new Map<string, MonthlyInvoice>();
+  for (const inv of rawInvoices) {
+    const key = `${inv.roomId}_${inv.monthKey}`;
+    const existing = invoiceMap.get(key);
+    if (!existing || inv.totalPaid > existing.totalPaid) {
+      invoiceMap.set(key, inv);
+    }
+  }
+  const invoices = Array.from(invoiceMap.values());
 
   const payments: PaymentRecord[] = (paysRes.data ?? []).map((r) => ({
     id: r.id,
@@ -135,11 +163,14 @@ export async function loadFromSupabase(): Promise<RentFlowState | null> {
 
 export async function saveToSupabase(state: RentFlowState): Promise<void> {
   if (!supabase) return;
+  const ownerId = await ensureOwnerRecord();
+  if (!ownerId) return;
 
   if (state.properties.length > 0) {
     const { error } = await supabase.from('properties').upsert(
       state.properties.map((p) => ({
         id: p.id,
+        owner_id: ownerId,
         name: p.name,
         address: p.address,
         total_floors: p.totalFloors,
@@ -155,6 +186,7 @@ export async function saveToSupabase(state: RentFlowState): Promise<void> {
     const { error } = await supabase.from('rooms').upsert(
       state.rooms.map((r) => ({
         id: r.id,
+        owner_id: ownerId,
         property_id: r.propertyId,
         room_name: r.roomName,
         floor: r.floor,
@@ -172,6 +204,7 @@ export async function saveToSupabase(state: RentFlowState): Promise<void> {
     const { error } = await supabase.from('tenants').upsert(
       state.tenants.map((t) => ({
         id: t.id,
+        owner_id: ownerId,
         room_id: t.roomId,
         full_name: t.fullName,
         phone: t.phone,
@@ -193,6 +226,7 @@ export async function saveToSupabase(state: RentFlowState): Promise<void> {
     const { error } = await supabase.from('monthly_invoices').upsert(
       state.invoices.map((i) => ({
         id: i.id,
+        owner_id: ownerId,
         month_key: i.monthKey,
         room_id: i.roomId,
         room_name: i.roomName,
@@ -219,6 +253,7 @@ export async function saveToSupabase(state: RentFlowState): Promise<void> {
     const { error } = await supabase.from('payment_records').upsert(
       state.payments.map((p) => ({
         id: p.id,
+        owner_id: ownerId,
         invoice_id: p.invoiceId,
         room_name: p.roomName,
         tenant_name: p.tenantName,
@@ -236,6 +271,7 @@ export async function saveToSupabase(state: RentFlowState): Promise<void> {
     const { error } = await supabase.from('expense_records').upsert(
       state.expenses.map((e) => ({
         id: e.id,
+        owner_id: ownerId,
         property_id: e.propertyId,
         room_id: e.roomId ?? null,
         category: e.category,
@@ -248,7 +284,8 @@ export async function saveToSupabase(state: RentFlowState): Promise<void> {
   }
 
   const { error: settingsErr } = await supabase.from('app_settings').upsert({
-    id: 'default',
+    id: ownerId,
+    owner_id: ownerId,
     landlord_name: state.settings.landlordName,
     landlord_phone: state.settings.landlordPhone,
     landlord_upi_id: state.settings.landlordUpiId,

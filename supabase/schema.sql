@@ -1,8 +1,16 @@
--- RentFlow Mobile — Supabase PostgreSQL Schema
+-- RentFlow Mobile — Supabase PostgreSQL Schema (with Owner Auth & RLS)
 -- Run this in your Supabase Dashboard -> SQL Editor
+
+create table if not exists public.owners (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text not null,
+  full_name text not null default '',
+  created_at timestamptz not null default now()
+);
 
 create table if not exists public.properties (
   id text primary key,
+  owner_id uuid not null default auth.uid() references public.owners(id) on delete cascade,
   name text not null,
   address text not null default '',
   total_floors integer not null default 1,
@@ -12,10 +20,9 @@ create table if not exists public.properties (
   created_at timestamptz not null default now()
 );
 
-alter table public.properties add column if not exists has_electricity_meter boolean not null default true;
-
 create table if not exists public.rooms (
   id text primary key,
+  owner_id uuid not null default auth.uid() references public.owners(id) on delete cascade,
   property_id text not null references public.properties(id) on delete cascade,
   room_name text not null,
   floor integer not null default 1,
@@ -29,6 +36,7 @@ create table if not exists public.rooms (
 
 create table if not exists public.tenants (
   id text primary key,
+  owner_id uuid not null default auth.uid() references public.owners(id) on delete cascade,
   room_id text not null references public.rooms(id) on delete cascade,
   full_name text not null,
   phone text not null,
@@ -46,6 +54,7 @@ create table if not exists public.tenants (
 
 create table if not exists public.monthly_invoices (
   id text primary key,
+  owner_id uuid not null default auth.uid() references public.owners(id) on delete cascade,
   month_key text not null,
   room_id text not null references public.rooms(id) on delete cascade,
   room_name text not null,
@@ -67,6 +76,7 @@ create table if not exists public.monthly_invoices (
 
 create table if not exists public.payment_records (
   id text primary key,
+  owner_id uuid not null default auth.uid() references public.owners(id) on delete cascade,
   invoice_id text not null references public.monthly_invoices(id) on delete cascade,
   room_name text not null,
   tenant_name text not null,
@@ -79,6 +89,7 @@ create table if not exists public.payment_records (
 
 create table if not exists public.expense_records (
   id text primary key,
+  owner_id uuid not null default auth.uid() references public.owners(id) on delete cascade,
   property_id text not null references public.properties(id) on delete cascade,
   room_id text references public.rooms(id) on delete set null,
   category text not null,
@@ -89,7 +100,8 @@ create table if not exists public.expense_records (
 );
 
 create table if not exists public.app_settings (
-  id text primary key default 'default',
+  id text primary key,
+  owner_id uuid not null default auth.uid() references public.owners(id) on delete cascade,
   landlord_name text not null default '',
   landlord_phone text not null default '',
   landlord_upi_id text not null default '',
@@ -100,7 +112,17 @@ create table if not exists public.app_settings (
   updated_at timestamptz not null default now()
 );
 
--- Indexes for fast monthly & room queries
+-- Safe migrations if tables already existed before owner_id was added
+alter table public.properties add column if not exists has_electricity_meter boolean not null default true;
+alter table public.properties add column if not exists owner_id uuid default auth.uid();
+alter table public.rooms add column if not exists owner_id uuid default auth.uid();
+alter table public.tenants add column if not exists owner_id uuid default auth.uid();
+alter table public.monthly_invoices add column if not exists owner_id uuid default auth.uid();
+alter table public.payment_records add column if not exists owner_id uuid default auth.uid();
+alter table public.expense_records add column if not exists owner_id uuid default auth.uid();
+alter table public.app_settings add column if not exists owner_id uuid default auth.uid();
+
+-- Indexes
 create index if not exists idx_rooms_property on public.rooms(property_id);
 create index if not exists idx_tenants_room on public.tenants(room_id);
 create index if not exists idx_invoices_month on public.monthly_invoices(month_key);
@@ -108,7 +130,8 @@ create index if not exists idx_invoices_room on public.monthly_invoices(room_id)
 create index if not exists idx_payments_invoice on public.payment_records(invoice_id);
 create index if not exists idx_expenses_property on public.expense_records(property_id);
 
--- Row Level Security (Open for anon key until Auth is added; restrict to auth.uid() when enabling Supabase Auth)
+-- Row Level Security: Only the signed-in owner can read/write their own rows
+alter table public.owners enable row level security;
 alter table public.properties enable row level security;
 alter table public.rooms enable row level security;
 alter table public.tenants enable row level security;
@@ -117,23 +140,58 @@ alter table public.payment_records enable row level security;
 alter table public.expense_records enable row level security;
 alter table public.app_settings enable row level security;
 
+drop policy if exists "Owner self access" on public.owners;
+create policy "Owner self access" on public.owners for all using (auth.uid() = id) with check (auth.uid() = id);
+
+-- Automatically insert into public.owners whenever a user signs up in Supabase Auth
+create or replace function public.handle_new_owner()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  insert into public.owners (id, email, full_name)
+  values (new.id, coalesce(new.email, ''), coalesce(new.raw_user_meta_data->>'full_name', ''))
+  on conflict (id) do update set email = excluded.email;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_owner();
+
+-- Backfill any existing auth.users into public.owners
+insert into public.owners (id, email, full_name)
+select id, coalesce(email, ''), coalesce(raw_user_meta_data->>'full_name', '')
+from auth.users
+on conflict (id) do nothing;
+
 drop policy if exists "Allow all access" on public.properties;
-create policy "Allow all access" on public.properties for all using (true) with check (true);
+drop policy if exists "Owner access" on public.properties;
+create policy "Owner access" on public.properties for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
 drop policy if exists "Allow all access" on public.rooms;
-create policy "Allow all access" on public.rooms for all using (true) with check (true);
+drop policy if exists "Owner access" on public.rooms;
+create policy "Owner access" on public.rooms for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
 drop policy if exists "Allow all access" on public.tenants;
-create policy "Allow all access" on public.tenants for all using (true) with check (true);
+drop policy if exists "Owner access" on public.tenants;
+create policy "Owner access" on public.tenants for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
 drop policy if exists "Allow all access" on public.monthly_invoices;
-create policy "Allow all access" on public.monthly_invoices for all using (true) with check (true);
+drop policy if exists "Owner access" on public.monthly_invoices;
+create policy "Owner access" on public.monthly_invoices for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
 drop policy if exists "Allow all access" on public.payment_records;
-create policy "Allow all access" on public.payment_records for all using (true) with check (true);
+drop policy if exists "Owner access" on public.payment_records;
+create policy "Owner access" on public.payment_records for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
 drop policy if exists "Allow all access" on public.expense_records;
-create policy "Allow all access" on public.expense_records for all using (true) with check (true);
+drop policy if exists "Owner access" on public.expense_records;
+create policy "Owner access" on public.expense_records for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
 drop policy if exists "Allow all access" on public.app_settings;
-create policy "Allow all access" on public.app_settings for all using (true) with check (true);
+drop policy if exists "Owner access" on public.app_settings;
+create policy "Owner access" on public.app_settings for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);

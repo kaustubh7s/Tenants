@@ -1,11 +1,13 @@
 {
-  "name": "RentFlow Pro",
+  "id": "/",
+  "name": "RentFlow",
   "short_name": "RentFlow",
-  "description": "Enterprise property, room, tenant, sub-meter billing, and net revenue management.",
+  "description": "Property, room, tenant, electricity meter & rent ledger.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#f8fafc",
+  "theme_color": "#10b981",
   "orientation": "portrait-primary",
   "icons": [
     {

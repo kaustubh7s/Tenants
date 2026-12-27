@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { MessageCircle, IndianRupee, CheckCircle2, ArrowRight } from 'lucide-react';
+import { MessageCircle, IndianRupee, CheckCircle2, ArrowRight, CalendarPlus } from 'lucide-react';
 import type { MonthlyInvoice, RentFlowState } from '../types/domain';
 import {
   buildWhatsAppInvoiceLink,
@@ -17,6 +17,7 @@ interface DashboardViewProps {
   onRecordPayment: (invoice: MonthlyInvoice) => void;
   onSelectRoom: (roomId: string) => void;
   onOpenGrid: () => void;
+  onStartMonth: (monthKey: string) => void;
 }
 
 export function DashboardView({
@@ -25,6 +26,7 @@ export function DashboardView({
   onRecordPayment,
   onSelectRoom,
   onOpenGrid,
+  onStartMonth,
 }: DashboardViewProps) {
   const summary = useMemo(() => {
     const invs = state.invoices.filter((i) => i.monthKey === activeMonth);
@@ -34,8 +36,12 @@ export function DashboardView({
     const pct = totalIncome > 0 ? Math.min(100, Math.round((collected / totalIncome) * 100)) : 0;
     const totalRooms = state.rooms.length;
     const occupiedRooms = state.rooms.filter((r) => r.status === 'Occupied').length;
+    const billedRoomIds = new Set(invs.map((i) => i.roomId));
+    const missingBillsCount = state.rooms.filter(
+      (r) => r.status === 'Occupied' && !billedRoomIds.has(r.id)
+    ).length;
 
-    return { totalIncome, collected, pending, pct, totalRooms, occupiedRooms };
+    return { totalIncome, collected, pending, pct, totalRooms, occupiedRooms, missingBillsCount };
   }, [state.invoices, state.rooms, activeMonth]);
 
   const pendingList = useMemo(() => {
@@ -98,6 +104,30 @@ export function DashboardView({
           />
         </div>
       </div>
+
+      {/* 1-Tap Start New Month Rollover */}
+      {summary.missingBillsCount > 0 && (
+        <button
+          type="button"
+          onClick={() => onStartMonth(activeMonth)}
+          className="w-full min-h-[50px] flex items-center justify-between gap-2 rounded-2xl border border-emerald-300 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 text-left active:scale-[0.99] transition-transform"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CalendarPlus className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 truncate">
+                Start {formatMonthLabel(activeMonth)} Bills ({summary.missingBillsCount} rooms)
+              </div>
+              <div className="text-[11px] text-emerald-600 dark:text-emerald-400/80 truncate">
+                Auto-carries forward any unpaid balance
+              </div>
+            </div>
+          </div>
+          <span className="rounded-xl bg-emerald-500 text-white px-3 py-1.5 text-xs font-bold shrink-0">
+            Create
+          </span>
+        </button>
+      )}
 
       {/* Who Owes Rent Right Now */}
       <div className="space-y-2.5">

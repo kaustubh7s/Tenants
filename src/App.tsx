@@ -11,12 +11,13 @@ import type {
   Tenant,
 } from './types/domain';
 import { localRepository } from './services/storage';
-import { isSupabaseConfigured } from './services/supabaseClient';
+import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import {
   clearSupabaseData,
   loadFromSupabase,
   saveToSupabase,
 } from './services/supabaseSync';
+import { AuthGate } from './components/AuthGate';
 import {
   computeInvoiceStatus,
   formatINR,
@@ -65,6 +66,23 @@ export function App() {
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>(
     isSupabaseConfigured ? 'syncing' : 'idle'
   );
+  const [authChecked, setAuthChecked] = useState(!isSupabaseConfigured);
+  const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setUserEmail(data.session?.user.email);
+      setAuthChecked(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserEmail(session?.user.email);
+      setAuthChecked(true);
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
   const addToast = useCallback((message: string, type: ToastItem['type'] = 'success') => {
     const id = generateId('toast');
@@ -74,9 +92,9 @@ export function App() {
     }, 3500);
   }, []);
 
-  // Load live data from Supabase on startup & whenever tab regains focus
+  // Load live data from Supabase on startup / sign-in & whenever tab regains focus
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!isSupabaseConfigured || !userEmail) return;
     let active = true;
 
     const syncFromCloud = () => {
@@ -99,7 +117,7 @@ export function App() {
       active = false;
       window.removeEventListener('focus', onFocus);
     };
-  }, []);
+  }, [userEmail]);
 
   const updateState = useCallback((updater: (prev: RentFlowState) => RentFlowState) => {
     setState((prev) => {
@@ -327,7 +345,11 @@ export function App() {
     addToast(`Recorded ${formatINR(amount)} (${receiptNo}).`);
   };
 
-  const handleAssignTenant = (tenant: Tenant, roomId: string) => {
+  const handleAssignTenant = (
+    tenant: Tenant,
+    roomId: string,
+    alreadyPaidThisMonth = false
+  ) => {
     updateState((prev) => {
       const room = prev.rooms.find((r) => r.id === roomId);
       if (!room) return prev;
@@ -337,11 +359,14 @@ export function App() {
       );
       const nextTenants = [...prev.tenants, tenant];
       const nextInvoices = [...prev.invoices];
+      const nextPayments = [...prev.payments];
 
       const hasInv = nextInvoices.some((i) => i.roomId === roomId && i.monthKey === activeMonth);
       if (!hasInv) {
+        const invId = generateId('inv');
+        const totalPaid = alreadyPaidThisMonth ? room.baseRent : 0;
         nextInvoices.push({
-          id: generateId('inv'),
+          id: invId,
           monthKey: activeMonth,
           roomId: room.id,
           roomName: room.roomName,
@@ -356,10 +381,23 @@ export function App() {
           extras: { water: 0, maintenance: 0, parking: 0, lateFee: 0 },
           carriedForwardDue: 0,
           totalDue: room.baseRent,
-          totalPaid: 0,
-          status: computeInvoiceStatus(room.baseRent, 0, activeMonth, tenant.rentDueDay),
+          totalPaid,
+          status: computeInvoiceStatus(room.baseRent, totalPaid, activeMonth, tenant.rentDueDay),
           createdAt: new Date().toISOString(),
         });
+
+        if (alreadyPaidThisMonth && room.baseRent > 0) {
+          nextPayments.push({
+            id: generateId('pay'),
+            invoiceId: invId,
+            roomName: room.roomName,
+            tenantName: tenant.fullName,
+            amount: room.baseRent,
+            mode: 'Cash',
+            paidAt: new Date().toISOString(),
+            receiptNumber: nextReceiptNumber(nextPayments.length),
+          });
+        }
       }
 
       return {
@@ -367,6 +405,7 @@ export function App() {
         rooms: nextRooms,
         tenants: nextTenants,
         invoices: nextInvoices,
+        payments: nextPayments,
       };
     });
     addToast(`Assigned ${tenant.fullName}.`);
@@ -422,6 +461,18 @@ export function App() {
     }
   };
 
+  if (isSupabaseConfigured && !authChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#09090B] text-xs text-zinc-500">
+        Loading RentFlow...
+      </div>
+    );
+  }
+
+  if (isSupabaseConfigured && !userEmail) {
+    return <AuthGate onAuthenticated={() => {}} />;
+  }
+
   return (
     <Layout
       activeTab={activeTab}
@@ -442,6 +493,7 @@ export function App() {
           }}
           onSelectRoom={(id) => setSelectedRoomId(id)}
           onOpenGrid={() => setActiveTab('rooms')}
+          onStartMonth={handleSyncMonthInvoices}
         />
       )}
 
@@ -510,6 +562,7 @@ export function App() {
         open={assignModalOpen}
         vacantRooms={vacantRooms}
         initialRoom={assignTargetRoom}
+        activeMonthLabel={formatMonthLabel(activeMonth)}
         onClose={() => setAssignModalOpen(false)}
         onSubmit={handleAssignTenant}
       />
@@ -550,6 +603,11 @@ export function App() {
         state={state}
         syncStatus={syncStatus}
         isSupabaseConfigured={isSupabaseConfigured}
+        userEmail={userEmail}
+        onSignOut={() => {
+          supabase?.auth.signOut();
+          setSettingsOpen(false);
+        }}
         onClose={() => setSettingsOpen(false)}
         onToggleTheme={handleToggleTheme}
         onSaveSettings={handleSaveSettings}
