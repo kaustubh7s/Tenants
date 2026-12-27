@@ -4,6 +4,7 @@ import type { RentFlowState } from '../types/domain';
 import { formatINR, formatMonthLabel } from '../utils/format';
 
 interface BulkRowDraft {
+  prevReading: string;
   currReading: string;
   meterReplaced: boolean;
 }
@@ -13,7 +14,7 @@ interface BillingViewProps {
   activeMonth: string;
   onSaveBulkReadings: (
     monthKey: string,
-    entries: { roomId: string; currReading: number; meterReplaced: boolean }[]
+    entries: { roomId: string; prevReading: number; currReading: number; meterReplaced: boolean }[]
   ) => void;
   onSyncMonthInvoices: (monthKey: string) => void;
 }
@@ -57,7 +58,9 @@ export function BillingView({
     const next: Record<string, BulkRowDraft> = {};
     for (const room of occupiedRooms) {
       const inv = monthInvoices.find((i) => i.roomId === room.id);
+      const prevVal = inv ? inv.prevReading : room.lastMeterReading;
       next[room.id] = {
+        prevReading: String(prevVal),
         currReading: inv ? String(inv.currReading) : String(room.lastMeterReading),
         meterReplaced: false,
       };
@@ -69,14 +72,16 @@ export function BillingView({
     const errs: Record<string, string> = {};
     for (const room of occupiedRooms) {
       const inv = monthInvoices.find((i) => i.roomId === room.id);
-      const prev = inv ? inv.prevReading : room.lastMeterReading;
       const draft = drafts[room.id];
       if (!draft) continue;
+      const prev = Number(draft.prevReading);
       const curr = Number(draft.currReading);
-      if (draft.currReading === '' || Number.isNaN(curr) || curr < 0) {
+      if (draft.prevReading === '' || Number.isNaN(prev) || prev < 0) {
+        errs[room.id] = 'Enter valid prev reading';
+      } else if (draft.currReading === '' || Number.isNaN(curr) || curr < 0) {
         errs[room.id] = 'Enter valid reading';
       } else if (curr < prev && !draft.meterReplaced) {
-        errs[room.id] = `Must be ≥ ${prev} or toggle Replaced`;
+        errs[room.id] = `Must be ≥ ${inv ? prev : prev} or toggle Replaced`;
       }
     }
     return errs;
@@ -86,6 +91,7 @@ export function BillingView({
     if (Object.keys(errors).length > 0) return;
     const entries = occupiedRooms.map((room) => ({
       roomId: room.id,
+      prevReading: Number(drafts[room.id]?.prevReading ?? room.lastMeterReading),
       currReading: Number(drafts[room.id]?.currReading ?? room.lastMeterReading),
       meterReplaced: Boolean(drafts[room.id]?.meterReplaced),
     }));
@@ -129,14 +135,22 @@ export function BillingView({
         {occupiedRooms.map((room) => {
           const tenant = state.tenants.find((t) => t.roomId === room.id && t.isActive);
           const inv = monthInvoices.find((i) => i.roomId === room.id);
-          const prev = inv ? inv.prevReading : room.lastMeterReading;
-          const draft = drafts[room.id] ?? { currReading: String(prev), meterReplaced: false };
+          const isFirstReading = !state.invoices.some(
+            (i) => i.roomId === room.id && i.monthKey < activeMonth
+          );
+          const defaultPrev = inv ? inv.prevReading : room.lastMeterReading;
+          const draft = drafts[room.id] ?? {
+            prevReading: String(defaultPrev),
+            currReading: String(defaultPrev),
+            meterReplaced: false,
+          };
+          const prevNum = Number(draft.prevReading);
           const currNum = Number(draft.currReading);
           const units =
-            !Number.isNaN(currNum) && currNum >= 0
+            !Number.isNaN(currNum) && !Number.isNaN(prevNum) && currNum >= 0
               ? draft.meterReplaced
                 ? currNum
-                : Math.max(0, currNum - prev)
+                : Math.max(0, currNum - prevNum)
               : 0;
           const elecBill = units * room.defaultElectricityRate;
           const totalDue = room.baseRent + elecBill + (inv?.carriedForwardDue ?? 0);
@@ -164,10 +178,28 @@ export function BillingView({
 
               <div className="grid grid-cols-3 gap-2 items-end">
                 <div>
-                  <div className="text-[10px] text-zinc-500 mb-1">Prev</div>
-                  <div className="min-h-[44px] flex items-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm tabular-nums text-zinc-500">
-                    {prev}
+                  <div className="text-[10px] text-zinc-500 mb-1">
+                    {isFirstReading ? 'Prev (1st time)' : 'Prev'}
                   </div>
+                  {isFirstReading ? (
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      value={draft.prevReading}
+                      onChange={(e) =>
+                        setDrafts((d) => ({
+                          ...d,
+                          [room.id]: { ...draft, prevReading: e.target.value },
+                        }))
+                      }
+                      className="w-full min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm font-semibold tabular-nums focus:outline-none focus:border-emerald-500"
+                    />
+                  ) : (
+                    <div className="min-h-[44px] flex items-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm tabular-nums text-zinc-500">
+                      {defaultPrev}
+                    </div>
+                  )}
                 </div>
 
                 <div>

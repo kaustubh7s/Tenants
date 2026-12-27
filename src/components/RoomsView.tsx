@@ -7,12 +7,14 @@ import {
   Building2,
   ArrowLeft,
   ChevronRight,
+  CalendarDays,
 } from 'lucide-react';
 import type { InvoiceStatus, RentFlowState, Room, RoomStatus } from '../types/domain';
 import { formatINR, formatShortDueDate, getOutstandingAmount, shortTenantName } from '../utils/format';
 import { MonthlyIncomeBar } from './ui/MonthlyIncomeBar';
+import { DateWiseCalendar } from './ui/DateWiseCalendar';
 
-type GridMode = '3x4' | '4x4';
+type GridMode = '3x4' | '4x4' | 'calendar';
 
 interface RoomsViewProps {
   state: RentFlowState;
@@ -53,6 +55,7 @@ export function RoomsView({
 }: RoomsViewProps) {
   const [query, setQuery] = useState('');
   const [gridMode, setGridMode] = useState<GridMode>('3x4');
+  const [overviewCalendar, setOverviewCalendar] = useState(false);
 
   const activeProperty = useMemo(
     () => state.properties.find((p) => p.id === selectedPropertyId) ?? null,
@@ -132,10 +135,34 @@ export function RoomsView({
         />
 
         <div className="flex items-center justify-between px-0.5">
-          <h2 className="text-sm font-bold">My Properties ({propertySummaries.length})</h2>
-          <span className="text-xs text-zinc-500">Tap a building to open rooms</span>
+          <h2 className="text-sm font-bold">
+            {overviewCalendar ? 'Date-Wise Income' : `My Properties (${propertySummaries.length})`}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setOverviewCalendar((v) => !v)}
+            className={`min-h-[34px] inline-flex items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold border transition-colors ${
+              overviewCalendar
+                ? 'bg-emerald-500 border-emerald-500 text-white'
+                : 'bg-white dark:bg-[#121216] border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300'
+            }`}
+          >
+            <CalendarDays className="h-3.5 w-3.5" />
+            <span>{overviewCalendar ? 'Buildings' : 'Calendar'}</span>
+          </button>
         </div>
 
+        {overviewCalendar ? (
+          <DateWiseCalendar
+            activeMonth={activeMonth}
+            rooms={state.rooms}
+            tenants={state.tenants}
+            invoices={state.invoices}
+            properties={state.properties}
+            showPropertyName
+            onSelectRoom={onSelectRoom}
+          />
+        ) : (
         <div className="space-y-3">
           {propertySummaries.map(
             ({ property, totalRooms, occupied, totalIncome, collected, pending }) => (
@@ -194,6 +221,7 @@ export function RoomsView({
             )
           )}
         </div>
+        )}
       </div>
     );
   }
@@ -246,7 +274,7 @@ export function RoomsView({
           <button
             type="button"
             onClick={() => setGridMode('3x4')}
-            className={`min-h-[34px] px-2.5 rounded-lg flex items-center gap-1 text-[11px] font-semibold transition-colors ${
+            className={`min-h-[34px] px-2 rounded-lg flex items-center gap-1 text-[11px] font-semibold transition-colors ${
               gridMode === '3x4'
                 ? 'bg-emerald-500 text-white'
                 : 'text-zinc-500 dark:text-zinc-400'
@@ -258,7 +286,7 @@ export function RoomsView({
           <button
             type="button"
             onClick={() => setGridMode('4x4')}
-            className={`min-h-[34px] px-2.5 rounded-lg flex items-center gap-1 text-[11px] font-semibold transition-colors ${
+            className={`min-h-[34px] px-2 rounded-lg flex items-center gap-1 text-[11px] font-semibold transition-colors ${
               gridMode === '4x4'
                 ? 'bg-emerald-500 text-white'
                 : 'text-zinc-500 dark:text-zinc-400'
@@ -266,6 +294,18 @@ export function RoomsView({
           >
             <LayoutGrid className="h-3.5 w-3.5" />
             <span>4×4</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setGridMode('calendar')}
+            className={`min-h-[34px] px-2 rounded-lg flex items-center gap-1 text-[11px] font-semibold transition-colors ${
+              gridMode === 'calendar'
+                ? 'bg-emerald-500 text-white'
+                : 'text-zinc-500 dark:text-zinc-400'
+            }`}
+            title="Date-wise Calendar"
+          >
+            <CalendarDays className="h-3.5 w-3.5" />
           </button>
         </div>
 
@@ -279,8 +319,17 @@ export function RoomsView({
         </button>
       </div>
 
-      {/* Rooms Grid (Tenant Name First) */}
-      {enrichedRooms.length === 0 ? (
+      {/* Calendar Date-Wise View OR Rooms Grid */}
+      {gridMode === 'calendar' ? (
+        <DateWiseCalendar
+          activeMonth={activeMonth}
+          rooms={state.rooms.filter((r) => r.propertyId === activeProperty.id)}
+          tenants={state.tenants}
+          invoices={state.invoices}
+          properties={state.properties}
+          onSelectRoom={onSelectRoom}
+        />
+      ) : enrichedRooms.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#121216] p-8 text-center space-y-3">
           <p className="text-xs text-zinc-500">
             No rooms in {activeProperty.name} yet.

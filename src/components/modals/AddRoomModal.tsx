@@ -16,7 +16,7 @@ export function AddRoomModal({ open, properties, onClose, onAddRoom }: AddRoomMo
   const [floor, setFloor] = useState('1');
   const [unitType, setUnitType] = useState<UnitType>('Residential');
   const [baseRent, setBaseRent] = useState('18000');
-  const [rate, setRate] = useState('8');
+  const [rate, setRate] = useState('11');
   const [lastReading, setLastReading] = useState('0');
   const [error, setError] = useState('');
 

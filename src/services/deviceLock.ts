@@ -80,7 +80,13 @@ export function isAccessAllowed(
   deviceId: string
 ): boolean {
   if (!policy.ipLockEnabled) return true;
-  const ipOk = currentIp !== null && policy.allowedIps.includes(currentIp);
-  const devOk = policy.allowedDevices.includes(deviceId);
-  return ipOk || devOk;
+  if (policy.allowedIps.length === 0 && policy.allowedDevices.length === 0) return false;
+
+  const ipOk =
+    policy.allowedIps.length === 0 ||
+    (currentIp !== null && policy.allowedIps.includes(currentIp));
+  const devOk =
+    policy.allowedDevices.length === 0 || policy.allowedDevices.includes(deviceId);
+
+  return ipOk && devOk;
 }

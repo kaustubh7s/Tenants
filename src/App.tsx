@@ -254,7 +254,7 @@ export function App() {
 
   const handleSaveBulkReadings = (
     monthKey: string,
-    entries: { roomId: string; currReading: number; meterReplaced: boolean }[]
+    entries: { roomId: string; prevReading: number; currReading: number; meterReplaced: boolean }[]
   ) => {
     const prevMonth = getPreviousMonthKey(monthKey);
 
@@ -267,7 +267,14 @@ export function App() {
         if (!tenant) return room;
 
         const idx = nextInvoices.findIndex((i) => i.roomId === room.id && i.monthKey === monthKey);
-        const prevReading = idx >= 0 ? nextInvoices[idx].prevReading : room.lastMeterReading;
+        const hasPriorMonth = nextInvoices.some(
+          (i) => i.roomId === room.id && i.monthKey < monthKey
+        );
+        const prevReading = hasPriorMonth
+          ? idx >= 0
+            ? nextInvoices[idx].prevReading
+            : room.lastMeterReading
+          : entry.prevReading;
         const unitsConsumed = entry.meterReplaced
           ? entry.currReading
           : Math.max(0, entry.currReading - prevReading);
@@ -280,6 +287,7 @@ export function App() {
             existing.baseRent + electricityAmount + extrasTotal + existing.carriedForwardDue;
           nextInvoices[idx] = {
             ...existing,
+            prevReading,
             currReading: entry.currReading,
             unitsConsumed,
             electricityAmount,
@@ -494,6 +502,14 @@ export function App() {
 
   if (isSupabaseConfigured && !userEmail) {
     return <AuthGate onAuthenticated={() => {}} />;
+  }
+
+  if (isSupabaseConfigured && !accessChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#09090B] text-xs text-zinc-500">
+        Verifying IP &amp; device access...
+      </div>
+    );
   }
 
   if (

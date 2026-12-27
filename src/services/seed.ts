@@ -9,7 +9,7 @@ export function createLiveState(): RentFlowState {
         address: '',
         totalFloors: 1,
         mainMeterNumber: '',
-        commonAreaElectricityRate: 8,
+        commonAreaElectricityRate: 11,
         hasElectricityMeter: true,
       },
       {
@@ -18,7 +18,7 @@ export function createLiveState(): RentFlowState {
         address: '',
         totalFloors: 1,
         mainMeterNumber: '',
-        commonAreaElectricityRate: 8,
+        commonAreaElectricityRate: 11,
         hasElectricityMeter: false,
       },
       {
@@ -27,7 +27,7 @@ export function createLiveState(): RentFlowState {
         address: '',
         totalFloors: 1,
         mainMeterNumber: '',
-        commonAreaElectricityRate: 10,
+        commonAreaElectricityRate: 11,
         hasElectricityMeter: false,
       },
     ],
