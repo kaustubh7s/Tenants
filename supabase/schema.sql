@@ -174,6 +174,64 @@ select id, coalesce(email, ''), coalesce(raw_user_meta_data->>'full_name', '')
 from auth.users
 on conflict (id) do nothing;
 
+-- Access Requests table (visitors on Login / Locked screen can request IP/Device approval)
+create table if not exists public.access_requests (
+  id uuid primary key default gen_random_uuid(),
+  email text not null default '',
+  ip_address text not null default '',
+  device_id text not null,
+  device_name text not null default '',
+  status text not null default 'Pending',
+  created_at timestamptz not null default now()
+);
+
+alter table public.access_requests enable row level security;
+
+drop policy if exists "Anyone can request access" on public.access_requests;
+create policy "Anyone can request access"
+  on public.access_requests for insert
+  with check (status = 'Pending');
+
+drop policy if exists "Authenticated owner manages requests" on public.access_requests;
+create policy "Authenticated owner manages requests"
+  on public.access_requests for select
+  using (auth.role() = 'authenticated');
+
+drop policy if exists "Authenticated owner updates requests" on public.access_requests;
+create policy "Authenticated owner updates requests"
+  on public.access_requests for update
+  using (auth.role() = 'authenticated');
+
+-- Auto-approve IP & Device into public.owners when status is changed to 'Approved' in Supabase
+create or replace function public.handle_access_request_approved()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if new.status = 'Approved' and old.status is distinct from 'Approved' then
+    update public.owners
+    set
+      allowed_ips = case
+        when new.ip_address <> '' and not (new.ip_address = any(allowed_ips))
+        then array_append(allowed_ips, new.ip_address)
+        else allowed_ips
+      end,
+      allowed_devices = case
+        when new.device_id <> '' and not (new.device_id = any(allowed_devices))
+        then array_append(allowed_devices, new.device_id)
+        else allowed_devices
+      end;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_access_request_approved on public.access_requests;
+create trigger on_access_request_approved
+  after update on public.access_requests
+  for each row execute procedure public.handle_access_request_approved();
+
 drop policy if exists "Allow all access" on public.properties;
 drop policy if exists "Owner access" on public.properties;
 create policy "Owner access" on public.properties for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Lock, Mail, Eye, EyeOff } from 'lucide-react';
+import { Lock, Mail, Eye, EyeOff, ShieldAlert } from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
+import { fetchPublicIp, getDeviceId, submitAccessRequest } from '../services/deviceLock';
 
 interface AuthGateProps {
   onAuthenticated: () => void;
@@ -12,6 +13,7 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [requesting, setRequesting] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
 
@@ -49,6 +51,28 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRequestAccess = async () => {
+    setError('');
+    setInfo('');
+    setRequesting(true);
+    try {
+      const ip = await fetchPublicIp();
+      const deviceId = getDeviceId();
+      await submitAccessRequest({
+        email: email.trim() || 'Unknown visitor',
+        ipAddress: ip,
+        deviceId,
+      });
+      setInfo(
+        `Access requested for IP ${ip ?? 'N/A'} & Device ${deviceId}. Approve it in Supabase.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send access request.');
+    } finally {
+      setRequesting(false);
     }
   };
 
@@ -128,7 +152,17 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
           </button>
         </form>
 
-        <div className="text-center pt-1">
+        <div className="text-center pt-1 space-y-2">
+          <button
+            type="button"
+            disabled={requesting}
+            onClick={handleRequestAccess}
+            className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/40"
+          >
+            <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
+            <span>{requesting ? 'Sending Request...' : 'Request Device / IP Access'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {

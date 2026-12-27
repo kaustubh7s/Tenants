@@ -82,11 +82,25 @@ export function isAccessAllowed(
   if (!policy.ipLockEnabled) return true;
   if (policy.allowedIps.length === 0 && policy.allowedDevices.length === 0) return false;
 
-  const ipOk =
-    policy.allowedIps.length === 0 ||
-    (currentIp !== null && policy.allowedIps.includes(currentIp));
-  const devOk =
-    policy.allowedDevices.length === 0 || policy.allowedDevices.includes(deviceId);
+  const ipOk = currentIp !== null && policy.allowedIps.includes(currentIp);
+  const devOk = policy.allowedDevices.includes(deviceId);
 
-  return ipOk && devOk;
+  return ipOk || devOk;
+}
+
+export async function submitAccessRequest(params: {
+  email: string;
+  ipAddress: string | null;
+  deviceId: string;
+}): Promise<void> {
+  if (!supabase) throw new Error('Database not configured');
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 120) : '';
+  const { error } = await supabase.from('access_requests').insert({
+    email: params.email.trim(),
+    ip_address: params.ipAddress ?? '',
+    device_id: params.deviceId,
+    device_name: ua,
+    status: 'Pending',
+  });
+  if (error) throw new Error(error.message);
 }

@@ -24,6 +24,7 @@ import {
   fetchPublicIp,
   getDeviceId,
   isAccessAllowed,
+  submitAccessRequest,
   type AccessPolicy,
 } from './services/deviceLock';
 import {
@@ -88,6 +89,7 @@ export function App() {
     allowedDevices: [],
   });
   const [accessChecked, setAccessChecked] = useState(!isSupabaseConfigured);
+  const [requestSent, setRequestSent] = useState(false);
   const [appLocked, setAppLocked] = useState<boolean>(() => {
     try {
       const last = Number(localStorage.getItem(LAST_ACTIVE_KEY) || 0);
@@ -576,6 +578,27 @@ export function App() {
             <div>IP: {currentIp ?? 'Unavailable'}</div>
             <div>Device: {deviceId}</div>
           </div>
+          {requestSent ? (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+              Request sent to DB! Approve it in Supabase `access_requests`.
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                submitAccessRequest({
+                  email: userEmail ?? '',
+                  ipAddress: currentIp,
+                  deviceId,
+                })
+                  .then(() => setRequestSent(true))
+                  .catch(() => addToast('Run updated schema.sql first.', 'error'));
+              }}
+              className="w-full min-h-[44px] rounded-xl bg-emerald-500 text-white text-xs font-bold"
+            >
+              Request Access
+            </button>
+          )}
           <button
             type="button"
             onClick={() => supabase?.auth.signOut()}
