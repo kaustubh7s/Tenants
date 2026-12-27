@@ -522,10 +522,6 @@ export function App() {
           setState(restored);
           addToast('Backup restored.');
         }}
-        onResetDemo={() => {
-          setState(localRepository.resetDemo());
-          addToast('Demo data restored.');
-        }}
         onClearAll={() => {
           setState(localRepository.clearAll());
           addToast('All data cleared.', 'info');

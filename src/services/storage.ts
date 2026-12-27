@@ -1,12 +1,11 @@
 import type { RentFlowState } from '../types/domain';
-import { createSeedData } from './seed';
+import { createLiveState } from './seed';
 
-const STORAGE_KEY = 'rentflow_mobile_state_v5';
+const STORAGE_KEY = 'rentflow_live_v1';
 
 export interface RentFlowRepository {
   load(): RentFlowState;
   save(state: RentFlowState): void;
-  resetDemo(): RentFlowState;
   clearAll(): RentFlowState;
 }
 
@@ -15,19 +14,19 @@ export const localRepository: RentFlowRepository = {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
-        const seed = createSeedData();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-        return seed;
+        const initial = createLiveState();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+        return initial;
       }
       const parsed = JSON.parse(raw) as RentFlowState;
       if (!parsed || !Array.isArray(parsed.properties) || !Array.isArray(parsed.rooms)) {
-        const seed = createSeedData();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-        return seed;
+        const initial = createLiveState();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+        return initial;
       }
       return parsed;
     } catch {
-      return createSeedData();
+      return createLiveState();
     }
   },
 
@@ -39,30 +38,8 @@ export const localRepository: RentFlowRepository = {
     }
   },
 
-  resetDemo(): RentFlowState {
-    const seed = createSeedData();
-    this.save(seed);
-    return seed;
-  },
-
   clearAll(): RentFlowState {
-    const empty: RentFlowState = {
-      properties: [],
-      rooms: [],
-      tenants: [],
-      invoices: [],
-      payments: [],
-      expenses: [],
-      settings: {
-        landlordName: 'Property Owner',
-        landlordPhone: '',
-        landlordUpiId: '',
-        landlordPan: '',
-        currency: 'INR',
-        defaultLateFee: 500,
-        theme: 'light',
-      },
-    };
+    const empty = createLiveState();
     this.save(empty);
     return empty;
   },

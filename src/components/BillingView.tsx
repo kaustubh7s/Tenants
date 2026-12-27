@@ -97,7 +97,12 @@ export function BillingView({
       </div>
 
       {/* 1-Column Numeric-Keypad Queue */}
-      <div className="space-y-2.5">
+      {occupiedRooms.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#121216] p-8 text-center text-xs text-zinc-500">
+          No occupied rooms yet. Add a room in Grid and assign a tenant to enter meter readings.
+        </div>
+      ) : (
+        <div className="space-y-2.5">
         {occupiedRooms.map((room) => {
           const tenant = state.tenants.find((t) => t.roomId === room.id && t.isActive);
           const inv = monthInvoices.find((i) => i.roomId === room.id);
@@ -196,10 +201,11 @@ export function BillingView({
           );
         })}
       </div>
+      )}
 
       <button
         type="button"
-        disabled={Object.keys(errors).length > 0}
+        disabled={occupiedRooms.length === 0 || Object.keys(errors).length > 0}
         onClick={handleSave}
         className="w-full min-h-[50px] inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 text-sm font-bold shadow-lg shadow-emerald-500/20"
       >

@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { X, Download, Upload, RotateCcw, Trash2, Sun, Moon } from 'lucide-react';
+import { X, Download, Upload, Trash2, Sun, Moon } from 'lucide-react';
 import type { AppSettings, RentFlowState } from '../../types/domain';
 import { downloadFile } from '../../services/storage';
 import { ConfirmModal } from '../ui/ConfirmModal';
@@ -12,7 +12,6 @@ interface SettingsModalProps {
   onSaveSettings: (settings: AppSettings) => void;
   onRenameProperty: (propertyId: string, name: string) => void;
   onRestoreBackup: (newState: RentFlowState) => void;
-  onResetDemo: () => void;
   onClearAll: () => void;
 }
 
@@ -24,11 +23,10 @@ export function SettingsModal({
   onSaveSettings,
   onRenameProperty,
   onRestoreBackup,
-  onResetDemo,
   onClearAll,
 }: SettingsModalProps) {
   const [form, setForm] = useState<AppSettings>(state.settings);
-  const [confirmMode, setConfirmMode] = useState<'reset' | 'clear' | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   if (!open) return null;
 
@@ -191,41 +189,26 @@ export function SettingsModal({
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setConfirmMode('reset')}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-500 text-xs font-semibold"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset Demo</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmMode('clear')}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs font-semibold"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Clear All</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setConfirmClear(true)}
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs font-semibold"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Clear All Data</span>
+          </button>
         </div>
       </div>
 
       <ConfirmModal
-        open={confirmMode !== null}
-        title={confirmMode === 'reset' ? 'Reset to Demo Data?' : 'Clear All Data?'}
-        description={
-          confirmMode === 'reset'
-            ? 'Restores the 14-room sample portfolio with 4 months of billing history.'
-            : 'Deletes all properties, rooms, tenants, invoices, and payments.'
-        }
-        confirmLabel={confirmMode === 'reset' ? 'Reset Demo' : 'Clear Everything'}
-        onCancel={() => setConfirmMode(null)}
+        open={confirmClear}
+        title="Clear All Data?"
+        description="Deletes all rooms, tenants, invoices, and payments so you can start completely fresh."
+        confirmLabel="Clear Everything"
+        onCancel={() => setConfirmClear(false)}
         onConfirm={() => {
-          if (confirmMode === 'reset') onResetDemo();
-          else onClearAll();
-          setConfirmMode(null);
+          onClearAll();
+          setConfirmClear(false);
           onClose();
         }}
       />

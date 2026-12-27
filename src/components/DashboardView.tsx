@@ -114,7 +114,24 @@ export function DashboardView({
           </button>
         </div>
 
-        {pendingList.length === 0 ? (
+        {summary.totalRooms === 0 ? (
+          <div className="rounded-2xl border border-dashed border-emerald-300 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/5 p-5 text-center space-y-3">
+            <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              Ready to go live!
+            </div>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">
+              Name your 3 properties in Settings, then open Grid to add your rooms and tenants.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenGrid}
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 text-white px-4 text-xs font-bold"
+            >
+              <span>Open My 3 Properties</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        ) : pendingList.length === 0 ? (
           <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 p-4 text-sm text-emerald-600 dark:text-emerald-500 font-medium">
             <CheckCircle2 className="h-5 w-5 shrink-0" />
             <span>Everyone has paid for {formatMonthLabel(activeMonth)}!</span>

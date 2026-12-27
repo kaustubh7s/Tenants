@@ -308,8 +308,18 @@ export function RoomsView({
 
       {/* Rooms Grid (Tenant Name First) */}
       {enrichedRooms.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 p-8 text-center text-xs text-zinc-500">
-          No rooms match your filter.
+        <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#121216] p-8 text-center space-y-3">
+          <p className="text-xs text-zinc-500">
+            No rooms in {activeProperty.name} yet.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenAddRoom}
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 text-white px-4 text-xs font-bold"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add First Room</span>
+          </button>
         </div>
       ) : (
         <div
