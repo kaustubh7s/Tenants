@@ -65,9 +65,11 @@ export function Layout({
         {/* Sticky Compact Header */}
         <header className="sticky top-0 z-30 flex items-center justify-between gap-2 h-14 px-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-[#09090B]/90 backdrop-blur-xl no-print">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 font-bold text-xs">
-              RF
-            </div>
+            <img
+              src="/icon.svg"
+              alt="K"
+              className="h-8 w-8 shrink-0 rounded-xl shadow-xs"
+            />
 
             {/* Active Month Selector Pill */}
             <div className="relative">

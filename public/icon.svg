@@ -1,7 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#09090B"/>
-  <rect x="24" y="24" width="464" height="464" rx="92" stroke="#27272A" stroke-width="8"/>
-  <path d="M148 368V192L256 120L364 192V368" stroke="#10B981" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M212 368V264H300V368" stroke="#F4F4F5" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="256" cy="204" r="20" fill="#10B981"/>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+    <linearGradient id="kGrad" x1="120" y1="100" x2="390" y2="410" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="55%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="url(#bgGrad)"/>
+  <rect x="20" y="20" width="472" height="472" rx="98" stroke="#10B981" stroke-opacity="0.28" stroke-width="6"/>
+
+  <!-- Calligraphic Cursive 'K' -->
+  <!-- Left stem with graceful top & bottom flourishes -->
+  <path
+    d="M158 134 C178 112, 206 112, 198 150 C186 208, 158 312, 144 374 C138 398, 114 402, 108 384"
+    stroke="url(#kGrad)"
+    stroke-width="30"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Upper sweeping cursive arm -->
+  <path
+    d="M366 132 C340 122, 314 148, 282 186 C248 226, 208 256, 174 268"
+    stroke="#F8FAFC"
+    stroke-width="26"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Lower sweeping cursive leg with tail -->
+  <path
+    d="M216 248 C258 262, 294 316, 326 364 C346 392, 378 396, 404 372"
+    stroke="url(#kGrad)"
+    stroke-width="28"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Subtle accent dot -->
+  <circle cx="378" cy="136" r="14" fill="#34D399"/>
 </svg>
