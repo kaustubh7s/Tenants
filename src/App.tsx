@@ -1,0 +1,543 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type {
+  AppSettings,
+  ExpenseRecord,
+  MonthlyInvoice,
+  NavTab,
+  PaymentMode,
+  PaymentRecord,
+  RentFlowState,
+  Room,
+  Tenant,
+} from './types/domain';
+import { localRepository } from './services/storage';
+import {
+  computeInvoiceStatus,
+  formatINR,
+  formatMonthLabel,
+  generateId,
+  getCurrentMonthKey,
+  getInvoiceExtrasTotal,
+  getOutstandingAmount,
+  getPreviousMonthKey,
+  nextReceiptNumber,
+} from './utils/format';
+import { Layout } from './components/Layout';
+import { DashboardView } from './components/DashboardView';
+import { RoomsView } from './components/RoomsView';
+import { BillingView } from './components/BillingView';
+import { ReportsView } from './components/ReportsView';
+import { RoomDetailDrawer } from './components/RoomDetailDrawer';
+import { CommandSearchModal } from './components/ui/CommandSearchModal';
+import { ToastContainer, type ToastItem } from './components/ui/Toast';
+import { AssignTenantModal } from './components/modals/AssignTenantModal';
+import { AddRoomModal } from './components/modals/AddRoomModal';
+import { PaymentModal } from './components/modals/PaymentModal';
+import { ExpenseModal } from './components/modals/ExpenseModal';
+import { InvoiceReceiptModal } from './components/modals/InvoiceReceiptModal';
+import { SettingsModal } from './components/modals/SettingsModal';
+
+export function App() {
+  const [state, setState] = useState<RentFlowState>(() => localRepository.load());
+  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [activeMonth, setActiveMonth] = useState<string>(() => getCurrentMonthKey());
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string>('ALL');
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [addRoomOpen, setAddRoomOpen] = useState(false);
+  const [expenseOpen, setExpenseOpen] = useState(false);
+  const [assignTargetRoom, setAssignTargetRoom] = useState<Room | null>(null);
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [paymentTargetInvoice, setPaymentTargetInvoice] = useState<MonthlyInvoice | null>(null);
+  const [receiptTarget, setReceiptTarget] = useState<{
+    invoice: MonthlyInvoice;
+    payment?: PaymentRecord | null;
+  } | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const addToast = useCallback((message: string, type: ToastItem['type'] = 'success') => {
+    const id = generateId('toast');
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3500);
+  }, []);
+
+  const updateState = useCallback((updater: (prev: RentFlowState) => RentFlowState) => {
+    setState((prev) => {
+      const next = updater(prev);
+      localRepository.save(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (state.settings.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [state.settings.theme]);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
+  const selectedRoom = useMemo(
+    () => state.rooms.find((r) => r.id === selectedRoomId) ?? null,
+    [state.rooms, selectedRoomId]
+  );
+
+  const vacantRooms = useMemo(
+    () => state.rooms.filter((r) => r.status === 'Vacant'),
+    [state.rooms]
+  );
+
+  const pendingInvoices = useMemo(
+    () => state.invoices.filter((i) => getOutstandingAmount(i) > 0),
+    [state.invoices]
+  );
+
+  const handleToggleTheme = () => {
+    updateState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        theme: prev.settings.theme === 'dark' ? 'light' : 'dark',
+      },
+    }));
+  };
+
+  const handleSyncMonthInvoices = (monthKey: string) => {
+    const prevMonth = getPreviousMonthKey(monthKey);
+    let createdCount = 0;
+
+    updateState((prev) => {
+      const nextInvoices = [...prev.invoices];
+      for (const room of prev.rooms) {
+        if (room.status !== 'Occupied') continue;
+        const exists = nextInvoices.some((i) => i.roomId === room.id && i.monthKey === monthKey);
+        if (exists) continue;
+        const tenant = prev.tenants.find((t) => t.roomId === room.id && t.isActive);
+        if (!tenant) continue;
+
+        const prevInv = nextInvoices.find((i) => i.roomId === room.id && i.monthKey === prevMonth);
+        const carriedForwardDue = prevInv ? getOutstandingAmount(prevInv) : 0;
+        const totalDue = room.baseRent + carriedForwardDue;
+
+        nextInvoices.push({
+          id: generateId('inv'),
+          monthKey,
+          roomId: room.id,
+          roomName: room.roomName,
+          tenantId: tenant.id,
+          tenantName: tenant.fullName,
+          baseRent: room.baseRent,
+          prevReading: room.lastMeterReading,
+          currReading: room.lastMeterReading,
+          unitsConsumed: 0,
+          ratePerUnit: room.defaultElectricityRate,
+          electricityAmount: 0,
+          extras: { water: 0, maintenance: 0, parking: 0, lateFee: 0 },
+          carriedForwardDue,
+          totalDue,
+          totalPaid: 0,
+          status: computeInvoiceStatus(totalDue, 0, monthKey, tenant.rentDueDay),
+          createdAt: new Date().toISOString(),
+        });
+        createdCount++;
+      }
+      return { ...prev, invoices: nextInvoices };
+    });
+
+    if (createdCount > 0) {
+      addToast(`Generated ${createdCount} invoice(s) for ${formatMonthLabel(monthKey)}.`);
+    } else {
+      addToast(`All occupied units already synced for ${formatMonthLabel(monthKey)}.`, 'info');
+    }
+  };
+
+  const handleSaveBulkReadings = (
+    monthKey: string,
+    entries: { roomId: string; currReading: number; meterReplaced: boolean }[]
+  ) => {
+    const prevMonth = getPreviousMonthKey(monthKey);
+
+    updateState((prev) => {
+      const nextInvoices = [...prev.invoices];
+      const nextRooms = prev.rooms.map((room) => {
+        const entry = entries.find((e) => e.roomId === room.id);
+        if (!entry) return room;
+        const tenant = prev.tenants.find((t) => t.roomId === room.id && t.isActive);
+        if (!tenant) return room;
+
+        const idx = nextInvoices.findIndex((i) => i.roomId === room.id && i.monthKey === monthKey);
+        const prevReading = idx >= 0 ? nextInvoices[idx].prevReading : room.lastMeterReading;
+        const unitsConsumed = entry.meterReplaced
+          ? entry.currReading
+          : Math.max(0, entry.currReading - prevReading);
+        const electricityAmount = unitsConsumed * room.defaultElectricityRate;
+
+        if (idx >= 0) {
+          const existing = nextInvoices[idx];
+          const extrasTotal = getInvoiceExtrasTotal(existing);
+          const totalDue =
+            existing.baseRent + electricityAmount + extrasTotal + existing.carriedForwardDue;
+          nextInvoices[idx] = {
+            ...existing,
+            currReading: entry.currReading,
+            unitsConsumed,
+            electricityAmount,
+            totalDue,
+            status: computeInvoiceStatus(totalDue, existing.totalPaid, monthKey, tenant.rentDueDay),
+          };
+        } else {
+          const prevInv = nextInvoices.find((i) => i.roomId === room.id && i.monthKey === prevMonth);
+          const carriedForwardDue = prevInv ? getOutstandingAmount(prevInv) : 0;
+          const totalDue = room.baseRent + electricityAmount + carriedForwardDue;
+
+          nextInvoices.push({
+            id: generateId('inv'),
+            monthKey,
+            roomId: room.id,
+            roomName: room.roomName,
+            tenantId: tenant.id,
+            tenantName: tenant.fullName,
+            baseRent: room.baseRent,
+            prevReading,
+            currReading: entry.currReading,
+            unitsConsumed,
+            ratePerUnit: room.defaultElectricityRate,
+            electricityAmount,
+            extras: { water: 0, maintenance: 0, parking: 0, lateFee: 0 },
+            carriedForwardDue,
+            totalDue,
+            totalPaid: 0,
+            status: computeInvoiceStatus(totalDue, 0, monthKey, tenant.rentDueDay),
+            createdAt: new Date().toISOString(),
+          });
+        }
+
+        return { ...room, lastMeterReading: entry.currReading };
+      });
+
+      return { ...prev, rooms: nextRooms, invoices: nextInvoices };
+    });
+
+    addToast(`Saved meter readings for ${formatMonthLabel(monthKey)}.`);
+    setActiveTab('rooms');
+  };
+
+  const handleRecordPayment = (
+    invoiceId: string,
+    amount: number,
+    mode: PaymentMode,
+    referenceId?: string
+  ) => {
+    let receiptNo = '';
+    updateState((prev) => {
+      const inv = prev.invoices.find((i) => i.id === invoiceId);
+      if (!inv) return prev;
+      receiptNo = nextReceiptNumber(prev.payments.length);
+
+      const newPayment: PaymentRecord = {
+        id: generateId('pay'),
+        invoiceId,
+        roomName: inv.roomName,
+        tenantName: inv.tenantName,
+        amount,
+        mode,
+        referenceId,
+        paidAt: new Date().toISOString(),
+        receiptNumber: receiptNo,
+      };
+
+      const nextInvoices = prev.invoices.map((i) => {
+        if (i.id !== invoiceId) return i;
+        const totalPaid = i.totalPaid + amount;
+        const tenant = prev.tenants.find((t) => t.id === i.tenantId);
+        return {
+          ...i,
+          totalPaid,
+          status: computeInvoiceStatus(i.totalDue, totalPaid, i.monthKey, tenant?.rentDueDay ?? 5),
+        };
+      });
+
+      return {
+        ...prev,
+        invoices: nextInvoices,
+        payments: [...prev.payments, newPayment],
+      };
+    });
+
+    addToast(`Recorded ${formatINR(amount)} (${receiptNo}).`);
+  };
+
+  const handleAssignTenant = (tenant: Tenant, roomId: string) => {
+    updateState((prev) => {
+      const room = prev.rooms.find((r) => r.id === roomId);
+      if (!room) return prev;
+
+      const nextRooms = prev.rooms.map((r) =>
+        r.id === roomId ? { ...r, status: 'Occupied' as const } : r
+      );
+      const nextTenants = [...prev.tenants, tenant];
+      const nextInvoices = [...prev.invoices];
+
+      const hasInv = nextInvoices.some((i) => i.roomId === roomId && i.monthKey === activeMonth);
+      if (!hasInv) {
+        nextInvoices.push({
+          id: generateId('inv'),
+          monthKey: activeMonth,
+          roomId: room.id,
+          roomName: room.roomName,
+          tenantId: tenant.id,
+          tenantName: tenant.fullName,
+          baseRent: room.baseRent,
+          prevReading: room.lastMeterReading,
+          currReading: room.lastMeterReading,
+          unitsConsumed: 0,
+          ratePerUnit: room.defaultElectricityRate,
+          electricityAmount: 0,
+          extras: { water: 0, maintenance: 0, parking: 0, lateFee: 0 },
+          carriedForwardDue: 0,
+          totalDue: room.baseRent,
+          totalPaid: 0,
+          status: computeInvoiceStatus(room.baseRent, 0, activeMonth, tenant.rentDueDay),
+          createdAt: new Date().toISOString(),
+        });
+      }
+
+      return {
+        ...prev,
+        rooms: nextRooms,
+        tenants: nextTenants,
+        invoices: nextInvoices,
+      };
+    });
+    addToast(`Assigned ${tenant.fullName}.`);
+  };
+
+  const handleFinalizeMoveOut = (roomId: string, tenantId: string, netRefundable: number) => {
+    updateState((prev) => ({
+      ...prev,
+      rooms: prev.rooms.map((r) => (r.id === roomId ? { ...r, status: 'Vacant' } : r)),
+      tenants: prev.tenants.map((t) => (t.id === tenantId ? { ...t, isActive: false } : t)),
+    }));
+    addToast(`Move-out finalized. Refundable: ${formatINR(netRefundable)}.`);
+  };
+
+  const handleUpdateTenantDocs = (
+    tenantId: string,
+    field: 'idProofDataUrl' | 'agreementDataUrl',
+    dataUrl: string
+  ) => {
+    updateState((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) => (t.id === tenantId ? { ...t, [field]: dataUrl } : t)),
+    }));
+    addToast('Document saved to vault.');
+  };
+
+  const handleAddRoom = (room: Room) => {
+    updateState((prev) => ({ ...prev, rooms: [...prev.rooms, room] }));
+    addToast(`Added ${room.roomName}.`);
+  };
+
+  const handleAddExpense = (expense: ExpenseRecord) => {
+    updateState((prev) => ({ ...prev, expenses: [...prev.expenses, expense] }));
+    addToast(`Logged expense: ${formatINR(expense.amount)}.`);
+  };
+
+  const handleSaveSettings = (settings: AppSettings) => {
+    updateState((prev) => ({ ...prev, settings }));
+    addToast('Settings saved.');
+  };
+
+  const handleQuickAction = (action: 'meter' | 'payment' | 'expense' | 'tenant') => {
+    if (action === 'meter') {
+      setActiveTab('billing');
+    } else if (action === 'payment') {
+      setPaymentTargetInvoice(null);
+      setPaymentModalOpen(true);
+    } else if (action === 'expense') {
+      setExpenseOpen(true);
+    } else if (action === 'tenant') {
+      setAssignTargetRoom(null);
+      setAssignModalOpen(true);
+    }
+  };
+
+  return (
+    <Layout
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      activeMonth={activeMonth}
+      onMonthChange={setActiveMonth}
+      onOpenSearch={() => setSearchOpen(true)}
+      onOpenSettings={() => setSettingsOpen(true)}
+      onQuickAction={handleQuickAction}
+    >
+      {activeTab === 'dashboard' && (
+        <DashboardView
+          state={state}
+          activeMonth={activeMonth}
+          onRecordPayment={(inv) => {
+            setPaymentTargetInvoice(inv);
+            setPaymentModalOpen(true);
+          }}
+          onSelectRoom={(id) => setSelectedRoomId(id)}
+          onOpenGrid={() => setActiveTab('rooms')}
+        />
+      )}
+
+      {activeTab === 'rooms' && (
+        <RoomsView
+          state={state}
+          activeMonth={activeMonth}
+          selectedPropertyId={selectedPropertyId}
+          onSelectProperty={setSelectedPropertyId}
+          onSelectRoom={(id) => setSelectedRoomId(id)}
+          onAssignTenant={(room) => {
+            setAssignTargetRoom(room);
+            setAssignModalOpen(true);
+          }}
+          onOpenAddRoom={() => setAddRoomOpen(true)}
+        />
+      )}
+
+      {activeTab === 'billing' && (
+        <BillingView
+          state={state}
+          activeMonth={activeMonth}
+          onSaveBulkReadings={handleSaveBulkReadings}
+          onSyncMonthInvoices={handleSyncMonthInvoices}
+        />
+      )}
+
+      {activeTab === 'reports' && (
+        <ReportsView
+          state={state}
+          activeMonth={activeMonth}
+          onOpenAddExpense={() => setExpenseOpen(true)}
+          onOpenReceipt={(inv, pay) => setReceiptTarget({ invoice: inv, payment: pay })}
+        />
+      )}
+
+      <RoomDetailDrawer
+        room={selectedRoom}
+        activeMonth={activeMonth}
+        state={state}
+        onClose={() => setSelectedRoomId(null)}
+        onAssignTenant={(room) => {
+          setAssignTargetRoom(room);
+          setAssignModalOpen(true);
+        }}
+        onRecordPayment={(inv) => {
+          setPaymentTargetInvoice(inv);
+          setPaymentModalOpen(true);
+        }}
+        onOpenReceipt={(inv) => setReceiptTarget({ invoice: inv })}
+        onGoToMeters={() => setActiveTab('billing')}
+        onUpdateTenantDocs={handleUpdateTenantDocs}
+        onFinalizeMoveOut={handleFinalizeMoveOut}
+      />
+
+      <CommandSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        rooms={state.rooms}
+        tenants={state.tenants}
+        properties={state.properties}
+        onSelectRoom={(id) => setSelectedRoomId(id)}
+      />
+
+      <AssignTenantModal
+        open={assignModalOpen}
+        vacantRooms={vacantRooms}
+        initialRoom={assignTargetRoom}
+        onClose={() => setAssignModalOpen(false)}
+        onSubmit={handleAssignTenant}
+      />
+
+      <AddRoomModal
+        open={addRoomOpen}
+        properties={state.properties}
+        onClose={() => setAddRoomOpen(false)}
+        onAddRoom={handleAddRoom}
+      />
+
+      <PaymentModal
+        open={paymentModalOpen}
+        invoice={paymentTargetInvoice}
+        availableInvoices={pendingInvoices}
+        onClose={() => setPaymentModalOpen(false)}
+        onSubmit={handleRecordPayment}
+      />
+
+      <ExpenseModal
+        open={expenseOpen}
+        properties={state.properties}
+        rooms={state.rooms}
+        onClose={() => setExpenseOpen(false)}
+        onSubmit={handleAddExpense}
+      />
+
+      <InvoiceReceiptModal
+        open={receiptTarget !== null}
+        invoice={receiptTarget?.invoice ?? null}
+        payment={receiptTarget?.payment}
+        settings={state.settings}
+        onClose={() => setReceiptTarget(null)}
+      />
+
+      <SettingsModal
+        open={settingsOpen}
+        state={state}
+        onClose={() => setSettingsOpen(false)}
+        onToggleTheme={handleToggleTheme}
+        onSaveSettings={handleSaveSettings}
+        onRenameProperty={(propertyId, name) => {
+          updateState((prev) => ({
+            ...prev,
+            properties: prev.properties.map((p) =>
+              p.id === propertyId ? { ...p, name } : p
+            ),
+          }));
+        }}
+        onRestoreBackup={(restored) => {
+          localRepository.save(restored);
+          setState(restored);
+          addToast('Backup restored.');
+        }}
+        onResetDemo={() => {
+          setState(localRepository.resetDemo());
+          addToast('Demo data restored.');
+        }}
+        onClearAll={() => {
+          setState(localRepository.clearAll());
+          addToast('All data cleared.', 'info');
+        }}
+      />
+
+      <ToastContainer
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
+    </Layout>
+  );
+}
+
+export default App;
