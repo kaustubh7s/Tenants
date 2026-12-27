@@ -13,6 +13,7 @@ interface SettingsModalProps {
   onToggleTheme: () => void;
   onSaveSettings: (settings: AppSettings) => void;
   onRenameProperty: (propertyId: string, name: string) => void;
+  onTogglePropertyMeter: (propertyId: string) => void;
   onRestoreBackup: (newState: RentFlowState) => void;
   onClearAll: () => void;
 }
@@ -26,6 +27,7 @@ export function SettingsModal({
   onToggleTheme,
   onSaveSettings,
   onRenameProperty,
+  onTogglePropertyMeter,
   onRestoreBackup,
   onClearAll,
 }: SettingsModalProps) {
@@ -193,16 +195,30 @@ export function SettingsModal({
         </form>
 
         <div className="mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
-          <div className="text-xs font-semibold text-zinc-500">My Properties ({state.properties.length})</div>
+          <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
+            <span>My Properties ({state.properties.length})</span>
+            <span className="text-[10px] font-normal">Electricity Meter</span>
+          </div>
           {state.properties.map((p, idx) => (
             <div key={p.id} className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-zinc-400 w-5">{idx + 1}.</span>
+              <span className="text-[11px] font-semibold text-zinc-400 w-4">{idx + 1}.</span>
               <input
                 type="text"
                 value={p.name}
                 onChange={(e) => onRenameProperty(p.id, e.target.value)}
                 className="flex-1 min-h-[38px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#121216] px-3 text-xs font-medium"
               />
+              <button
+                type="button"
+                onClick={() => onTogglePropertyMeter(p.id)}
+                className={`min-h-[38px] rounded-xl px-2.5 text-[11px] font-semibold border shrink-0 transition-colors ${
+                  p.hasElectricityMeter
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400'
+                    : 'bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-500'
+                }`}
+              >
+                {p.hasElectricityMeter ? 'Meter ON' : 'Included'}
+              </button>
             </div>
           ))}
         </div>

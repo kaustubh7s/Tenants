@@ -43,6 +43,7 @@ export async function loadFromSupabase(): Promise<RentFlowState | null> {
     totalFloors: Number(r.total_floors ?? 1),
     mainMeterNumber: r.main_meter_number ?? '',
     commonAreaElectricityRate: Number(r.common_area_electricity_rate ?? 8),
+    hasElectricityMeter: r.has_electricity_meter !== false,
   }));
 
   const rooms: Room[] = (roomsRes.data ?? []).map((r) => ({
@@ -144,6 +145,7 @@ export async function saveToSupabase(state: RentFlowState): Promise<void> {
         total_floors: p.totalFloors,
         main_meter_number: p.mainMeterNumber,
         common_area_electricity_rate: p.commonAreaElectricityRate,
+        has_electricity_meter: p.hasElectricityMeter,
       }))
     );
     if (error) throw new Error(error.message);

@@ -24,9 +24,26 @@ export function BillingView({
   onSaveBulkReadings,
   onSyncMonthInvoices,
 }: BillingViewProps) {
+  const meterPropertyIds = useMemo(
+    () => new Set(state.properties.filter((p) => p.hasElectricityMeter).map((p) => p.id)),
+    [state.properties]
+  );
+
+  const meterPropertyNames = useMemo(
+    () =>
+      state.properties
+        .filter((p) => p.hasElectricityMeter)
+        .map((p) => p.name)
+        .join(', '),
+    [state.properties]
+  );
+
   const occupiedRooms = useMemo(
-    () => state.rooms.filter((r) => r.status === 'Occupied'),
-    [state.rooms]
+    () =>
+      state.rooms.filter(
+        (r) => r.status === 'Occupied' && meterPropertyIds.has(r.propertyId)
+      ),
+    [state.rooms, meterPropertyIds]
   );
 
   const monthInvoices = useMemo(
@@ -83,7 +100,11 @@ export function BillingView({
             <Zap className="h-4 w-4 text-amber-500" />
             <span>Enter Meter Readings ({formatMonthLabel(activeMonth)})</span>
           </h1>
-          <p className="text-[11px] text-zinc-500">Type new meter numbers to calculate electricity bills</p>
+          <p className="text-[11px] text-zinc-500">
+            {meterPropertyNames
+              ? `Tracking meters for: ${meterPropertyNames}`
+              : 'Enable Meter in Settings for a property'}
+          </p>
         </div>
 
         <button
@@ -99,7 +120,9 @@ export function BillingView({
       {/* 1-Column Numeric-Keypad Queue */}
       {occupiedRooms.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#121216] p-8 text-center text-xs text-zinc-500">
-          No occupied rooms yet. Add a room in Grid and assign a tenant to enter meter readings.
+          {meterPropertyNames
+            ? `No occupied rooms in ${meterPropertyNames} yet.`
+            : 'No building has electricity meter tracking enabled. Toggle Meter ON in Settings.'}
         </div>
       ) : (
         <div className="space-y-2.5">

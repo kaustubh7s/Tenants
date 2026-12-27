@@ -61,6 +61,13 @@ export function RoomDetailDrawer({
     [room, state.tenants]
   );
 
+  const property = useMemo(
+    () => (room ? state.properties.find((p) => p.id === room.propertyId) : undefined),
+    [room, state.properties]
+  );
+
+  const hasMeter = property?.hasElectricityMeter ?? true;
+
   const roomInvoices = useMemo(() => {
     if (!room) return [];
     return state.invoices
@@ -229,14 +236,16 @@ export function RoomDetailDrawer({
                       <span className="text-zinc-500">Monthly Rent</span>
                       <span className="font-semibold">{formatINR(currentInvoice.baseRent)}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-zinc-500">
-                        Electricity ({currentInvoice.unitsConsumed} units)
-                      </span>
-                      <span className="font-semibold">
-                        {formatINR(currentInvoice.electricityAmount)}
-                      </span>
-                    </div>
+                    {hasMeter && (
+                      <div className="flex justify-between">
+                        <span className="text-zinc-500">
+                          Electricity ({currentInvoice.unitsConsumed} units)
+                        </span>
+                        <span className="font-semibold">
+                          {formatINR(currentInvoice.electricityAmount)}
+                        </span>
+                      </div>
+                    )}
                     {extrasTotal > 0 && (
                       <div className="flex justify-between">
                         <span className="text-zinc-500">Water &amp; Maintenance</span>
@@ -363,7 +372,11 @@ export function RoomDetailDrawer({
 
         {/* Sticky Bottom Thumb-Zone Action Bar */}
         {tenant && (
-          <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121216] px-3 py-2.5 grid grid-cols-5 gap-1.5">
+          <div
+            className={`shrink-0 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121216] px-3 py-2.5 grid gap-1.5 ${
+              hasMeter ? 'grid-cols-5' : 'grid-cols-4'
+            }`}
+          >
             <a
               href={`tel:${tenant.phone}`}
               className="min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-[10px] font-medium"
@@ -386,17 +399,19 @@ export function RoomDetailDrawer({
               <div />
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onGoToMeters();
-              }}
-              className="min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-amber-500 text-[10px] font-medium"
-            >
-              <Gauge className="h-4 w-4" />
-              <span>Meter</span>
-            </button>
+            {hasMeter && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onGoToMeters();
+                }}
+                className="min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-amber-500 text-[10px] font-medium"
+              >
+                <Gauge className="h-4 w-4" />
+                <span>Meter</span>
+              </button>
+            )}
 
             {currentInvoice ? (
               <button

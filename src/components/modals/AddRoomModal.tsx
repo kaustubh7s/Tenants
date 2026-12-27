@@ -23,6 +23,8 @@ export function AddRoomModal({ open, properties, onClose, onAddRoom }: AddRoomMo
   if (!open) return null;
 
   const selectedPropId = propertyId || properties[0]?.id || '';
+  const selectedProp = properties.find((p) => p.id === selectedPropId);
+  const showMeterFields = selectedProp?.hasElectricityMeter ?? true;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -122,7 +124,7 @@ export function AddRoomModal({ open, properties, onClose, onAddRoom }: AddRoomMo
             </select>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className={`grid gap-3 ${showMeterFields ? 'grid-cols-3' : 'grid-cols-1'}`}>
             <div>
               <label className="block text-xs text-zinc-500 mb-1">Base Rent (₹)</label>
               <input
@@ -133,26 +135,30 @@ export function AddRoomModal({ open, properties, onClose, onAddRoom }: AddRoomMo
                 className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm tabular-nums"
               />
             </div>
-            <div>
-              <label className="block text-xs text-zinc-500 mb-1">₹ / Unit</label>
-              <input
-                type="number"
-                min="0"
-                value={rate}
-                onChange={(e) => setRate(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-500 mb-1">Initial Meter</label>
-              <input
-                type="number"
-                min="0"
-                value={lastReading}
-                onChange={(e) => setLastReading(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm tabular-nums"
-              />
-            </div>
+            {showMeterFields && (
+              <>
+                <div>
+                  <label className="block text-xs text-zinc-500 mb-1">₹ / Unit</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={rate}
+                    onChange={(e) => setRate(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-500 mb-1">Initial Meter</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={lastReading}
+                    onChange={(e) => setLastReading(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm tabular-nums"
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

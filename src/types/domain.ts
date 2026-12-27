@@ -12,6 +12,7 @@ export interface Property {
   totalFloors: number;
   mainMeterNumber: string;
   commonAreaElectricityRate: number;
+  hasElectricityMeter: boolean;
 }
 
 export interface Room {

@@ -553,6 +553,16 @@ export function App() {
             ),
           }));
         }}
+        onTogglePropertyMeter={(propertyId) => {
+          updateState((prev) => ({
+            ...prev,
+            properties: prev.properties.map((p) =>
+              p.id === propertyId
+                ? { ...p, hasElectricityMeter: !p.hasElectricityMeter }
+                : p
+            ),
+          }));
+        }}
         onRestoreBackup={(restored) => {
           localRepository.save(restored);
           setState(restored);

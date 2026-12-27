@@ -8,8 +8,11 @@ create table if not exists public.properties (
   total_floors integer not null default 1,
   main_meter_number text not null default '',
   common_area_electricity_rate numeric not null default 8,
+  has_electricity_meter boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+alter table public.properties add column if not exists has_electricity_meter boolean not null default true;
 
 create table if not exists public.rooms (
   id text primary key,
