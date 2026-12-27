@@ -18,6 +18,7 @@ import {
   saveToSupabase,
 } from './services/supabaseSync';
 import { AuthGate } from './components/AuthGate';
+import { AppPinLock } from './components/AppPinLock';
 import {
   fetchOwnerAccessPolicy,
   fetchPublicIp,
@@ -51,6 +52,10 @@ import { ExpenseModal } from './components/modals/ExpenseModal';
 import { InvoiceReceiptModal } from './components/modals/InvoiceReceiptModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 
+const INACTIVITY_LOCK_MS = 15 * 60 * 1000;
+const LAST_ACTIVE_KEY = 'rentflow_last_active_at';
+const APP_LOCK_PIN = '997050';
+
 export function App() {
   const [state, setState] = useState<RentFlowState>(() => localRepository.load());
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
@@ -83,6 +88,47 @@ export function App() {
     allowedDevices: [],
   });
   const [accessChecked, setAccessChecked] = useState(!isSupabaseConfigured);
+  const [appLocked, setAppLocked] = useState<boolean>(() => {
+    try {
+      const last = Number(localStorage.getItem(LAST_ACTIVE_KEY) || 0);
+      return last > 0 && Date.now() - last >= INACTIVITY_LOCK_MS;
+    } catch {
+      return false;
+    }
+  });
+
+  // 15-minute inactivity app lock (keeps Supabase session active on approved devices)
+  useEffect(() => {
+    const touchActivity = () => {
+      if (!appLocked) {
+        try {
+          localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    touchActivity();
+    const events: (keyof WindowEventMap)[] = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
+    events.forEach((ev) => window.addEventListener(ev, touchActivity, { passive: true }));
+
+    const checkInterval = window.setInterval(() => {
+      try {
+        const last = Number(localStorage.getItem(LAST_ACTIVE_KEY) || Date.now());
+        if (Date.now() - last >= INACTIVITY_LOCK_MS) {
+          setAppLocked(true);
+        }
+      } catch {
+        // ignore
+      }
+    }, 15000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, touchActivity));
+      window.clearInterval(checkInterval);
+    };
+  }, [appLocked]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -539,6 +585,22 @@ export function App() {
           </button>
         </div>
       </div>
+    );
+  }
+
+  if (appLocked) {
+    return (
+      <AppPinLock
+        expectedPin={APP_LOCK_PIN}
+        onUnlock={() => {
+          try {
+            localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
+          } catch {
+            // ignore
+          }
+          setAppLocked(false);
+        }}
+      />
     );
   }
 
