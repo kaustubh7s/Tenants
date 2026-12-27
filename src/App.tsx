@@ -74,22 +74,30 @@ export function App() {
     }, 3500);
   }, []);
 
-  // Load live data from Supabase on startup if configured
+  // Load live data from Supabase on startup & whenever tab regains focus
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let active = true;
-    loadFromSupabase()
-      .then((remote) => {
-        if (!active || !remote) return;
-        localRepository.save(remote);
-        setState(remote);
-        setSyncStatus('synced');
-      })
-      .catch(() => {
-        if (active) setSyncStatus('error');
-      });
+
+    const syncFromCloud = () => {
+      loadFromSupabase()
+        .then((remote) => {
+          if (!active || !remote) return;
+          localRepository.save(remote);
+          setState(remote);
+          setSyncStatus('synced');
+        })
+        .catch(() => {
+          if (active) setSyncStatus('error');
+        });
+    };
+
+    syncFromCloud();
+    const onFocus = () => syncFromCloud();
+    window.addEventListener('focus', onFocus);
     return () => {
       active = false;
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 
