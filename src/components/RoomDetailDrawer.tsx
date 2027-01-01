@@ -124,7 +124,7 @@ export function RoomDetailDrawer({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[430px] max-h-[88vh] rounded-t-3xl border-t border-x border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#1A1A21] flex flex-col overflow-hidden shadow-2xl"
+        className="w-full max-w-[430px] sm:max-w-[540px] max-h-[88vh] rounded-t-3xl border-t border-x border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#1A1A21] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag Handle + Simple Header */}

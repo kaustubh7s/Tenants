@@ -60,8 +60,8 @@ export function Layout({
         }}
       />
 
-      {/* Phone-First App Frame (375px–430px primary viewport) */}
-      <div className="relative w-full max-w-[430px] min-h-screen bg-slate-50 dark:bg-[#09090B] sm:border-x sm:border-zinc-200 dark:sm:border-zinc-800/80 sm:shadow-2xl flex flex-col">
+      {/* Phone & Foldable-First App Frame (Fold 7 Closed ~400px, Fold 7 Open ~780px) */}
+      <div className="relative w-full max-w-[430px] sm:max-w-[780px] min-h-screen bg-slate-50 dark:bg-[#09090B] sm:border-x sm:border-zinc-200 dark:sm:border-zinc-800/80 sm:shadow-2xl flex flex-col">
         {/* Sticky Compact Header */}
         <header className="sticky top-0 z-30 flex items-center justify-between gap-2 h-14 px-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-[#09090B]/90 backdrop-blur-xl no-print">
           <div className="flex items-center gap-2 min-w-0">
@@ -115,7 +115,7 @@ export function Layout({
         </main>
 
         {/* Floating Dock Bottom Nav (4 tabs + Center FAB) */}
-        <nav className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-[406px] z-40 rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white/90 dark:bg-[#121216]/92 backdrop-blur-xl shadow-2xl shadow-black/40 no-print">
+        <nav className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-[406px] sm:max-w-[540px] z-40 rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white/90 dark:bg-[#121216]/92 backdrop-blur-xl shadow-2xl shadow-black/40 no-print">
           <div className="grid grid-cols-5 items-center h-16 px-1">
             {NAV_ITEMS.slice(0, 2).map((item) => {
               const Icon = item.icon;
@@ -175,7 +175,7 @@ export function Layout({
           onClick={() => setSheetOpen(false)}
         >
           <div
-            className="w-full max-w-[430px] rounded-t-3xl border-t border-x border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#1A1A21] p-5 pb-8 shadow-2xl"
+            className="w-full max-w-[430px] sm:max-w-[540px] rounded-t-3xl border-t border-x border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#1A1A21] p-5 pb-8 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />

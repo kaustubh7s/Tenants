@@ -163,7 +163,7 @@ export function RoomsView({
             onSelectRoom={onSelectRoom}
           />
         ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {propertySummaries.map(
             ({ property, totalRooms, occupied, totalIncome, collected, pending }) => (
               <button
@@ -346,7 +346,7 @@ export function RoomsView({
       ) : (
         <div
           className={`grid gap-2 ${
-            gridMode === '4x4' ? 'grid-cols-4' : 'grid-cols-3'
+            gridMode === '4x4' ? 'grid-cols-4 sm:grid-cols-6' : 'grid-cols-3 sm:grid-cols-4'
           }`}
         >
           {enrichedRooms.map(({ room, tenant, invoice, displayStatus }) => {

@@ -178,7 +178,7 @@ export function DashboardView({
             <span>Everyone has paid for {formatMonthLabel(activeMonth)}!</span>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {pendingList.map(({ invoice, tenant, dueDay, property, outstanding }) => (
               <div
                 key={invoice.id}

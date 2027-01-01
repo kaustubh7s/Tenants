@@ -257,14 +257,15 @@ export function App() {
 
     updateState((prev) => {
       const nextInvoices = [...prev.invoices];
-      for (const room of prev.rooms) {
-        if (room.status !== 'Occupied') continue;
+      const nextRooms = prev.rooms.map((room) => {
+        if (room.status !== 'Occupied') return room;
         const exists = nextInvoices.some((i) => i.roomId === room.id && i.monthKey === monthKey);
-        if (exists) continue;
+        if (exists) return room;
         const tenant = prev.tenants.find((t) => t.roomId === room.id && t.isActive);
-        if (!tenant) continue;
+        if (!tenant) return room;
 
         const prevInv = nextInvoices.find((i) => i.roomId === room.id && i.monthKey === prevMonth);
+        const prevReading = prevInv ? prevInv.currReading : room.lastMeterReading;
         const carriedForwardDue = prevInv ? getOutstandingAmount(prevInv) : 0;
         const totalDue = room.baseRent + carriedForwardDue;
 
@@ -276,8 +277,8 @@ export function App() {
           tenantId: tenant.id,
           tenantName: tenant.fullName,
           baseRent: room.baseRent,
-          prevReading: room.lastMeterReading,
-          currReading: room.lastMeterReading,
+          prevReading,
+          currReading: prevReading,
           unitsConsumed: 0,
           ratePerUnit: room.defaultElectricityRate,
           electricityAmount: 0,
@@ -289,8 +290,9 @@ export function App() {
           createdAt: new Date().toISOString(),
         });
         createdCount++;
-      }
-      return { ...prev, invoices: nextInvoices };
+        return { ...room, lastMeterReading: prevReading };
+      });
+      return { ...prev, rooms: nextRooms, invoices: nextInvoices };
     });
 
     if (createdCount > 0) {
@@ -315,11 +317,14 @@ export function App() {
         if (!tenant) return room;
 
         const idx = nextInvoices.findIndex((i) => i.roomId === room.id && i.monthKey === monthKey);
+        const prevInv = nextInvoices.find((i) => i.roomId === room.id && i.monthKey === prevMonth);
         const hasPriorMonth = nextInvoices.some(
           (i) => i.roomId === room.id && i.monthKey < monthKey
         );
         const prevReading = hasPriorMonth
-          ? idx >= 0
+          ? prevInv
+            ? prevInv.currReading
+            : idx >= 0
             ? nextInvoices[idx].prevReading
             : room.lastMeterReading
           : entry.prevReading;
@@ -376,7 +381,6 @@ export function App() {
     });
 
     addToast(`Saved meter readings for ${formatMonthLabel(monthKey)}.`);
-    setActiveTab('rooms');
   };
 
   const handleRecordPayment = (

@@ -85,7 +85,7 @@ export function SettingsModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[430px] max-h-[90vh] overflow-y-auto rounded-t-3xl border-t border-x border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#1A1A21] p-5 pb-8 shadow-2xl"
+        className="w-full max-w-[430px] sm:max-w-[540px] max-h-[90vh] overflow-y-auto rounded-t-3xl border-t border-x border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#1A1A21] p-5 pb-8 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
