@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   AppSettings,
   ExpenseRecord,
+  MeterReadingRecord,
   MonthlyInvoice,
   NavTab,
   PaymentMode,
@@ -307,9 +308,12 @@ export function App() {
     entries: { roomId: string; prevReading: number; currReading: number; meterReplaced: boolean }[]
   ) => {
     const prevMonth = getPreviousMonthKey(monthKey);
+    const nowIso = new Date().toISOString();
 
     updateState((prev) => {
       const nextInvoices = [...prev.invoices];
+      const nextReadings: MeterReadingRecord[] = [...(prev.meterReadings ?? [])];
+
       const nextRooms = prev.rooms.map((room) => {
         const entry = entries.find((e) => e.roomId === room.id);
         if (!entry) return room;
@@ -348,7 +352,6 @@ export function App() {
             status: computeInvoiceStatus(totalDue, existing.totalPaid, monthKey, tenant.rentDueDay),
           };
         } else {
-          const prevInv = nextInvoices.find((i) => i.roomId === room.id && i.monthKey === prevMonth);
           const carriedForwardDue = prevInv ? getOutstandingAmount(prevInv) : 0;
           const totalDue = room.baseRent + electricityAmount + carriedForwardDue;
 
@@ -370,14 +373,29 @@ export function App() {
             totalDue,
             totalPaid: 0,
             status: computeInvoiceStatus(totalDue, 0, monthKey, tenant.rentDueDay),
-            createdAt: new Date().toISOString(),
+            createdAt: nowIso,
           });
         }
+
+        // Store reading history record (also powers the 1-day hold rule)
+        nextReadings.push({
+          id: generateId('mr'),
+          roomId: room.id,
+          roomName: room.roomName,
+          tenantName: tenant.fullName,
+          monthKey,
+          prevReading,
+          currReading: entry.currReading,
+          unitsConsumed,
+          ratePerUnit: room.defaultElectricityRate,
+          electricityAmount,
+          recordedAt: nowIso,
+        });
 
         return { ...room, lastMeterReading: entry.currReading };
       });
 
-      return { ...prev, rooms: nextRooms, invoices: nextInvoices };
+      return { ...prev, rooms: nextRooms, invoices: nextInvoices, meterReadings: nextReadings };
     });
 
     addToast(`Saved meter readings for ${formatMonthLabel(monthKey)}.`);

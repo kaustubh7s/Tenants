@@ -36,6 +36,7 @@ export function createLiveState(): RentFlowState {
     invoices: [],
     payments: [],
     expenses: [],
+    meterReadings: [],
     settings: {
       landlordName: '',
       landlordPhone: '',

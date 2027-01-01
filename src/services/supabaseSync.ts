@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   ExpenseRecord,
+  MeterReadingRecord,
   MonthlyInvoice,
   PaymentRecord,
   Property,
@@ -31,7 +32,7 @@ export async function loadFromSupabase(): Promise<RentFlowState | null> {
   const ownerId = await ensureOwnerRecord();
   if (!ownerId) return null;
 
-  const [propsRes, roomsRes, tenantsRes, invsRes, paysRes, expsRes, settingsRes] =
+  const [propsRes, roomsRes, tenantsRes, invsRes, paysRes, expsRes, readingsRes, settingsRes] =
     await Promise.all([
       supabase.from('properties').select('*'),
       supabase.from('rooms').select('*'),
@@ -39,6 +40,7 @@ export async function loadFromSupabase(): Promise<RentFlowState | null> {
       supabase.from('monthly_invoices').select('*'),
       supabase.from('payment_records').select('*'),
       supabase.from('expense_records').select('*'),
+      supabase.from('meter_readings').select('*'),
       supabase.from('app_settings').select('*').eq('id', ownerId).maybeSingle(),
     ]);
 
@@ -145,6 +147,20 @@ export async function loadFromSupabase(): Promise<RentFlowState | null> {
     date: r.date,
   }));
 
+  const meterReadings: MeterReadingRecord[] = (readingsRes.data ?? []).map((r) => ({
+    id: r.id,
+    roomId: r.room_id,
+    roomName: r.room_name,
+    tenantName: r.tenant_name ?? '',
+    monthKey: r.month_key,
+    prevReading: Number(r.prev_reading ?? 0),
+    currReading: Number(r.curr_reading ?? 0),
+    unitsConsumed: Number(r.units_consumed ?? 0),
+    ratePerUnit: Number(r.rate_per_unit ?? 11),
+    electricityAmount: Number(r.electricity_amount ?? 0),
+    recordedAt: r.recorded_at,
+  }));
+
   const s = settingsRes.data;
   const settings: AppSettings = s
     ? {
@@ -158,7 +174,7 @@ export async function loadFromSupabase(): Promise<RentFlowState | null> {
       }
     : createLiveState().settings;
 
-  return { properties, rooms, tenants, invoices, payments, expenses, settings };
+  return { properties, rooms, tenants, invoices, payments, expenses, meterReadings, settings };
 }
 
 export async function saveToSupabase(state: RentFlowState): Promise<void> {
@@ -283,6 +299,26 @@ export async function saveToSupabase(state: RentFlowState): Promise<void> {
     if (error) throw new Error(error.message);
   }
 
+  if (state.meterReadings && state.meterReadings.length > 0) {
+    const { error } = await supabase.from('meter_readings').upsert(
+      state.meterReadings.map((m) => ({
+        id: m.id,
+        owner_id: ownerId,
+        room_id: m.roomId,
+        room_name: m.roomName,
+        tenant_name: m.tenantName,
+        month_key: m.monthKey,
+        prev_reading: m.prevReading,
+        curr_reading: m.currReading,
+        units_consumed: m.unitsConsumed,
+        rate_per_unit: m.ratePerUnit,
+        electricity_amount: m.electricityAmount,
+        recorded_at: m.recordedAt,
+      }))
+    );
+    if (error) throw new Error(error.message);
+  }
+
   const { error: settingsErr } = await supabase.from('app_settings').upsert({
     id: ownerId,
     owner_id: ownerId,
@@ -300,6 +336,7 @@ export async function saveToSupabase(state: RentFlowState): Promise<void> {
 export async function clearSupabaseData(): Promise<void> {
   if (!supabase) return;
   await supabase.from('payment_records').delete().neq('id', '');
+  await supabase.from('meter_readings').delete().neq('id', '');
   await supabase.from('monthly_invoices').delete().neq('id', '');
   await supabase.from('expense_records').delete().neq('id', '');
   await supabase.from('tenants').delete().neq('id', '');

@@ -102,6 +102,21 @@ create table if not exists public.expense_records (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.meter_readings (
+  id text primary key,
+  owner_id uuid not null default auth.uid() references public.owners(id) on delete cascade,
+  room_id text not null references public.rooms(id) on delete cascade,
+  room_name text not null,
+  tenant_name text not null default '',
+  month_key text not null,
+  prev_reading numeric not null default 0,
+  curr_reading numeric not null default 0,
+  units_consumed numeric not null default 0,
+  rate_per_unit numeric not null default 11,
+  electricity_amount numeric not null default 0,
+  recorded_at timestamptz not null default now()
+);
+
 create table if not exists public.app_settings (
   id text primary key,
   owner_id uuid not null default auth.uid() references public.owners(id) on delete cascade,
@@ -144,6 +159,7 @@ alter table public.tenants enable row level security;
 alter table public.monthly_invoices enable row level security;
 alter table public.payment_records enable row level security;
 alter table public.expense_records enable row level security;
+alter table public.meter_readings enable row level security;
 alter table public.app_settings enable row level security;
 
 drop policy if exists "Owner self access" on public.owners;
@@ -255,6 +271,9 @@ create policy "Owner access" on public.payment_records for all using (auth.uid()
 drop policy if exists "Allow all access" on public.expense_records;
 drop policy if exists "Owner access" on public.expense_records;
 create policy "Owner access" on public.expense_records for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+
+drop policy if exists "Owner access" on public.meter_readings;
+create policy "Owner access" on public.meter_readings for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
 drop policy if exists "Allow all access" on public.app_settings;
 drop policy if exists "Owner access" on public.app_settings;

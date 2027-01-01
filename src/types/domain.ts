@@ -93,6 +93,20 @@ export interface ExpenseRecord {
   date: string; // YYYY-MM-DD
 }
 
+export interface MeterReadingRecord {
+  id: string;
+  roomId: string;
+  roomName: string;
+  tenantName: string;
+  monthKey: string;
+  prevReading: number;
+  currReading: number;
+  unitsConsumed: number;
+  ratePerUnit: number;
+  electricityAmount: number;
+  recordedAt: string; // ISO string
+}
+
 export interface AppSettings {
   landlordName: string;
   landlordPhone: string;
@@ -110,6 +124,7 @@ export interface RentFlowState {
   invoices: MonthlyInvoice[];
   payments: PaymentRecord[];
   expenses: ExpenseRecord[];
+  meterReadings?: MeterReadingRecord[];
   settings: AppSettings;
 }
 

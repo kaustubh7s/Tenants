@@ -74,7 +74,11 @@ export function BillingView({
     loadSavedDrafts(activeMonth)
   );
 
+  const todayStr = new Date().toISOString().slice(0, 10);
+
   // When activeMonth changes, load that month's drafts & fill only missing rooms
+  // Rule: If a reading was saved TODAY, keep both Prev & Curr as-is for 1 day;
+  // on the next day, roll the saved Curr reading into Prev automatically.
   useEffect(() => {
     const saved = loadSavedDrafts(activeMonth);
     setDrafts((prevDrafts) => {
@@ -83,29 +87,47 @@ export function BillingView({
       for (const room of occupiedRooms) {
         const inv = monthInvoices.find((i) => i.roomId === room.id);
         const prevInv = prevMonthInvoices.find((i) => i.roomId === room.id);
-        const prevVal = inv
-          ? inv.prevReading
-          : prevInv
-          ? prevInv.currReading
-          : room.lastMeterReading;
+        const latestReading = (state.meterReadings ?? [])
+          .filter((r) => r.roomId === room.id && r.monthKey === activeMonth)
+          .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0];
+
+        const savedToday = latestReading && latestReading.recordedAt.slice(0, 10) === todayStr;
+
+        let defaultPrev: number;
+        let defaultCurr: number;
+
+        if (savedToday) {
+          // Keep both Prev & Curr as-is for 1 day
+          defaultPrev = latestReading.prevReading;
+          defaultCurr = latestReading.currReading;
+        } else if (latestReading && latestReading.recordedAt.slice(0, 10) < todayStr) {
+          // Next day: roll yesterday's Current reading into Last/Prev reading
+          defaultPrev = latestReading.currReading;
+          defaultCurr = latestReading.currReading;
+        } else if (prevInv) {
+          defaultPrev = prevInv.currReading;
+          defaultCurr = inv && inv.currReading > prevInv.currReading ? inv.currReading : prevInv.currReading;
+        } else {
+          defaultPrev = inv ? inv.prevReading : room.lastMeterReading;
+          defaultCurr = inv ? inv.currReading : defaultPrev;
+        }
 
         if (base[room.id]) {
-          // Keep user's in-progress typed reading intact!
           next[room.id] = {
             ...base[room.id],
-            prevReading: inv || prevInv ? String(prevVal) : base[room.id].prevReading,
+            prevReading: savedToday || prevInv ? String(defaultPrev) : base[room.id].prevReading,
           };
         } else {
           next[room.id] = {
-            prevReading: String(prevVal),
-            currReading: inv ? String(inv.currReading) : String(prevVal),
+            prevReading: String(defaultPrev),
+            currReading: String(defaultCurr),
             meterReplaced: false,
           };
         }
       }
       return next;
     });
-  }, [activeMonth, occupiedRooms, monthInvoices, prevMonthInvoices]);
+  }, [activeMonth, occupiedRooms, monthInvoices, prevMonthInvoices, state.meterReadings, todayStr]);
 
   const updateDraft = (roomId: string, updated: BulkRowDraft) => {
     setDrafts((d) => {
@@ -194,10 +216,19 @@ export function BillingView({
             const isFirstReading = !state.invoices.some(
               (i) => i.roomId === room.id && i.monthKey < activeMonth
             );
-            const defaultPrev = inv
-              ? inv.prevReading
+            const latestReading = (state.meterReadings ?? [])
+              .filter((r) => r.roomId === room.id && r.monthKey === activeMonth)
+              .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0];
+            const savedToday = latestReading && latestReading.recordedAt.slice(0, 10) === todayStr;
+
+            const defaultPrev = savedToday
+              ? latestReading.prevReading
+              : latestReading && latestReading.recordedAt.slice(0, 10) < todayStr
+              ? latestReading.currReading
               : prevInv
               ? prevInv.currReading
+              : inv
+              ? inv.prevReading
               : room.lastMeterReading;
 
             const draft = drafts[room.id] ?? {
